@@ -1,5 +1,5 @@
-import { createHmac } from 'node:crypto';
-import { createConnectorHttpServer } from '@dxheroes/mcp-runtime';
+import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
+import { createConnectorHttpServer, loadConfig } from '@dxheroes/mcp-runtime';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { endpoints, mcpPackage } from '../src/index.js';
@@ -150,30 +150,53 @@ for (const era of ['auto', 'legacy'] as const) {
       );
     });
 
+    const signer = generateKeyPairSync('ed25519');
+    const spki = signer.publicKey.export({ type: 'spki', format: 'der' });
+    const trust = {
+      publicKey: spki.toString('base64'),
+      keyId: createHash('sha256').update(spki).digest('hex'),
+      audience: 'https://connector.example/search-console/mcp',
+      producer: 'https://gateway.example',
+      serverIds: ['selected'],
+    };
+    const env = { MCP_ACCESS_TOKEN: 'connector-service', MCP_ALLOWED_HOSTS: '127.0.0.1' };
+    const legacy = await loadConfig(env);
+    expect(legacy.searchConsoleTrust).toBeUndefined();
+    await expect(
+      loadConfig({
+        ...env,
+        MCP_SEARCH_CONSOLE_TRUST: JSON.stringify({ ...trust, keyId: '0'.repeat(64) }),
+      }),
+    ).rejects.toThrow('Invalid Search Console trust');
+    const trusted = await loadConfig({ ...env, MCP_SEARCH_CONSOLE_TRUST: JSON.stringify(trust) });
+    const runtimeConfig = {
+      host: '127.0.0.1',
+      port: 0,
+      allowedHosts: ['127.0.0.1'],
+      allowedOrigins: [],
+      accessToken: 'connector-service',
+
+      localTestMode: false,
+      maxBodyBytes: 4096,
+      totalTimeoutMs: 3000,
+      idleTimeoutMs: 1000,
+    };
     const runtime = createConnectorHttpServer(
       mcpPackage,
-      {
-        host: '127.0.0.1',
-        port: 0,
-        allowedHosts: ['127.0.0.1'],
-        allowedOrigins: [],
-        accessToken: 'connector-service',
-        localTestMode: false,
-        maxBodyBytes: 4096,
-        totalTimeoutMs: 3000,
-        idleTimeoutMs: 1000,
-      },
+      { ...runtimeConfig, searchConsoleTrust: trusted.searchConsoleTrust },
       endpoints,
     );
+    const readOnlyRuntime = createConnectorHttpServer(mcpPackage, runtimeConfig, endpoints);
+    await new Promise<void>((resolve) => readOnlyRuntime.server.listen(0, '127.0.0.1', resolve));
     await new Promise<void>((resolve) => runtime.server.listen(0, '127.0.0.1', resolve));
     const clients: Client[] = [];
-    async function connect(token: string, managementContext?: string) {
+    async function connect(token: string, managementContext?: string, target = runtime) {
       const client = new Client(
         { name: 'search-console-test', version: '1' },
         era === 'auto' ? { versionNegotiation: { mode: 'auto' } } : {},
       );
       clients.push(client);
-      const { port } = runtime.server.address() as { port: number };
+      const { port } = target.server.address() as { port: number };
       await client.connect(
         new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/search-console/mcp`), {
           requestInit: {
@@ -302,9 +325,50 @@ for (const era of ['auto', 'legacy'] as const) {
         .update('search-console-management-v1\0')
         .update(token)
         .digest('base64url');
-      const context = Buffer.from(
+      const bearerOnly = Buffer.from(
         JSON.stringify({ version: 3, searchConsoleManagement: proof }),
       ).toString('base64url');
+      await expect(connect(token, bearerOnly)).rejects.toThrow();
+      const now = Math.floor(Date.now() / 1000);
+      const claims = {
+        version: 3,
+        producer: trust.producer,
+        audience: trust.audience,
+        serverId: 'selected',
+        credentialId: 'personal-grant',
+        accessTokenSha256: createHash('sha256').update(token).digest('hex'),
+        issuedAt: now,
+        expiresAt: now + 60,
+      };
+      const envelope = (changes = {}, key = signer.privateKey) => {
+        const payload = Buffer.from(JSON.stringify({ ...claims, ...changes })).toString(
+          'base64url',
+        );
+        const signature = sign(
+          null,
+          Buffer.from(`dxh-gateway/search-console-management/v3\0${payload}`),
+          key,
+        ).toString('base64url');
+        return Buffer.from(
+          JSON.stringify({ version: 3, keyId: trust.keyId, payload, signature }),
+        ).toString('base64url');
+      };
+      for (const altered of [
+        { producer: 'https://elsewhere.example' },
+        { audience: 'https://other.example/search-console/mcp' },
+        { serverId: 'another-server' },
+        { issuedAt: now - 60, expiresAt: now },
+        { expiresAt: now + 120 },
+      ]) {
+        await expect(connect(token, envelope(altered))).rejects.toThrow();
+      }
+      await expect(
+        connect(token, envelope({}, generateKeyPairSync('ed25519').privateKey)),
+      ).rejects.toThrow();
+      const context = envelope();
+      const oldConfigReader = await connect(token, undefined, readOnlyRuntime);
+      expect((await oldConfigReader.listTools()).tools).toHaveLength(6);
+      await expect(connect(token, context, readOnlyRuntime)).rejects.toThrow();
       const manager = await connect(token, context);
       const mutations = [
         ['search_console_add_property', 'PUT', false],
@@ -333,7 +397,7 @@ for (const era of ['auto', 'legacy'] as const) {
       });
     } finally {
       await Promise.all(clients.map((client) => client.close()));
-      await runtime.close();
+      await Promise.all([runtime.close(), readOnlyRuntime.close()]);
     }
   });
 }

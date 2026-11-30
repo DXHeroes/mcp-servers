@@ -17,21 +17,23 @@ export const googlePrincipalPinSchema = z
     email: googlePrincipalSchema.shape.email,
     purpose: googlePrincipalSchema.shape.purpose,
   })
-  .refine((pin) => {
-    try {
-      const bytes = Buffer.from(pin.publicKey, 'base64');
-      if (bytes.toString('base64') !== pin.publicKey) return false;
-      const key = createPublicKey({ key: bytes, format: 'der', type: 'spki' });
-      const canonical = key.export({ type: 'spki', format: 'der' });
-      return (
-        key.asymmetricKeyType === 'ed25519' &&
-        bytes.equals(canonical) &&
-        createHash('sha256').update(bytes).digest('hex') === pin.keyId
-      );
-    } catch {
-      return false;
-    }
-  }, 'Invalid Google principal pin');
+  .refine(validKeyPin, 'Invalid Google principal pin');
+
+function validKeyPin(pin: { publicKey: string; keyId: string }): boolean {
+  try {
+    const bytes = Buffer.from(pin.publicKey, 'base64');
+    if (bytes.toString('base64') !== pin.publicKey) return false;
+    const key = createPublicKey({ key: bytes, format: 'der', type: 'spki' });
+    const canonical = key.export({ type: 'spki', format: 'der' });
+    return (
+      key.asymmetricKeyType === 'ed25519' &&
+      bytes.equals(canonical) &&
+      createHash('sha256').update(bytes).digest('hex') === pin.keyId
+    );
+  } catch {
+    return false;
+  }
+}
 
 const pairSchema = z
   .strictObject({
@@ -76,3 +78,14 @@ export const googlePrincipalBindingSchema = z
   })
   .refine((binding) => binding.readerPath !== binding.senderPath, 'Duplicate bound route');
 export type GooglePrincipalBinding = z.infer<typeof googlePrincipalBindingSchema>;
+
+export const searchConsoleTrustSchema = z
+  .strictObject({
+    publicKey: googlePrincipalPinSchema.shape.publicKey,
+    keyId: googlePrincipalPinSchema.shape.keyId,
+    producer: googlePrincipalClaimsSchema.shape.producer,
+    audience: googlePrincipalClaimsSchema.shape.audience,
+    serverIds: z.array(z.string().min(1).max(255)).min(1).max(1024),
+  })
+  .refine(validKeyPin, 'Invalid Search Console attestation key');
+export type SearchConsoleTrust = z.infer<typeof searchConsoleTrustSchema>;

@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import {
   type ApiKeyConfig,
@@ -6,7 +6,9 @@ import {
   type GooglePrincipalPin,
   type ProviderExtraField,
   type ProviderExtras,
+  type SearchConsoleTrust,
   verifyGooglePrincipalContext,
+  verifySearchConsoleContext,
 } from '@dxheroes/mcp-kit';
 import type { RuntimeConfig } from './config.js';
 
@@ -58,7 +60,7 @@ export function resolveCredential(
   auth?: 'oauth',
   providerExtraFields: readonly ProviderExtraField[] = [],
   googlePrincipalPin?: GooglePrincipalPin,
-  searchConsoleServiceKey?: string,
+  searchConsoleTrust?: SearchConsoleTrust,
 ): ApiKeyConfig | null {
   const mode = singleHeader(req, 'x-mcp-credential-mode') ?? 'shared';
   if (mode !== 'shared' && mode !== 'per_user')
@@ -87,19 +89,13 @@ export function resolveCredential(
   const context = singleHeader(req, 'x-mcp-upstream-context');
   let providerExtras: ProviderExtras | undefined;
   let searchConsoleManagement = false;
-  if (context && searchConsoleServiceKey && auth === 'oauth' && mode === 'per_user' && secret) {
-    // Compare the canonical envelope without accepting any caller-selected fields.
-    const proof = createHmac('sha256', searchConsoleServiceKey)
-      .update('search-console-management-v1\0')
-      .update(secret)
-      .digest('base64url');
-    const expected = Buffer.from(
-      JSON.stringify({ version: 3, searchConsoleManagement: proof }),
-    ).toString('base64url');
-    const actualBytes = Buffer.from(context);
-    const expectedBytes = Buffer.from(expected);
-    searchConsoleManagement =
-      actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
+  if (context && searchConsoleTrust && auth === 'oauth' && mode === 'per_user' && secret) {
+    try {
+      verifySearchConsoleContext(context, secret, searchConsoleTrust);
+      searchConsoleManagement = true;
+    } catch {
+      throw new HttpFailure(403, 'invalid_upstream_context');
+    }
   }
   if (!searchConsoleManagement && (context !== undefined || googlePrincipalPin)) {
     if (auth !== 'oauth' || mode !== 'per_user')

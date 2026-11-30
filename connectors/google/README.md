@@ -593,6 +593,30 @@ to other members. To make management tools available to them, that identity must
 management and record the expanded list. Use **Refresh tool set** if needed. Each
 member still needs their own management consent and the relevant tool permissions.
 
+#### Deployment and rollback
+
+1. Deploy the updated Google connector first. Its existing read-only connections
+   work without attestation configuration.
+2. Configure the Gateway's protected Ed25519 private key in
+   `CREDENTIAL_ATTESTATION_KEY` (base64 PKCS8 DER) and its public origin in
+   `PUBLIC_URL`. Give the connector operator only the public verification material.
+   Keep the connector service bearer configured on both sides.
+3. Set `MCP_SEARCH_CONSOLE_TRUST_FILE` to an operator-controlled JSON file mounted
+   read-only in the connector, or set `MCP_SEARCH_CONSOLE_TRUST` directly.
+   Set `producer` to the Gateway origin, `audience` to the exact configured connector
+   URL (including the route), and `serverIds` to the Gateway MCP server IDs permitted
+   to deliver management grants to this route. Set `publicKey` to the base64 Ed25519
+   SPKI DER public key and `keyId` to the lowercase SHA-256 hex digest of those DER bytes.
+   Restart the connector to load the pins.
+4. Deploy the updated Gateway, then enable management on the selected connection.
+   Before storing the new token the Gateway lists tools with that token and its signed,
+   short-lived evidence. A failed check preserves the stored credential.
+5. Before rolling back either component, use the updated Gateway's **Reconnect** with
+   the original Google account on each management-enabled connection to restore a
+   read-only grant. Verify a property read and the absence of management tools for
+   each account. Refresh shared discovery tool sets. Only then roll back the Gateway
+   and connector. Older Gateways cannot decode management credential metadata.
+
 ### Reports available only in Google’s web interface
 
 Sign in to Google Search Console with access to the property and select it before

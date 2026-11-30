@@ -92,6 +92,14 @@ const envelopeSchema = z.strictObject({
     .length(86)
     .regex(/^[A-Za-z0-9_-]+$/),
 });
+const searchConsoleClaimsSchema = googlePrincipalClaimsSchema
+  .pick({ producer: true, audience: true, credentialId: true, issuedAt: true, expiresAt: true })
+  .extend({
+    version: z.literal(3),
+    serverId: z.string().min(1).max(255),
+    accessTokenSha256: googlePrincipalSchema.shape.accessTokenSha256,
+  });
+const SEARCH_CONSOLE_DOMAIN = Buffer.from('dxh-gateway/search-console-management/v3\0');
 /** These values must come from protected enrollment, never from the incoming envelope. */
 export interface GooglePrincipalPin {
   publicKey: string;
@@ -135,30 +143,7 @@ export function verifyGooglePrincipalContext(
   now = Math.floor(Date.now() / 1000),
 ): GooglePrincipalClaims {
   try {
-    if (!encoded || encoded.length > 8192 || !/^[A-Za-z0-9_-]+$/.test(encoded)) throw unavailable();
-    const envelope = envelopeSchema.parse(
-      JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')),
-    );
-    if (!pin.publicKey || pin.publicKey.length > 2048) throw unavailable();
-    const key = createPublicKey({
-      key: Buffer.from(pin.publicKey, 'base64'),
-      format: 'der',
-      type: 'spki',
-    });
-    if (
-      credentialAttestationPublicKey(key).keyId !== pin.keyId ||
-      pin.keyId !== envelope.keyId ||
-      !verify(
-        null,
-        Buffer.concat([DOMAIN, Buffer.from(envelope.payload)]),
-        key,
-        Buffer.from(envelope.signature, 'base64url'),
-      )
-    )
-      throw unavailable();
-    const c = googlePrincipalClaimsSchema.parse(
-      JSON.parse(Buffer.from(envelope.payload, 'base64url').toString('utf8')),
-    );
+    const c = googlePrincipalClaimsSchema.parse(verifyClaims(encoded, pin, DOMAIN, envelopeSchema));
     const p = c.googlePrincipal;
     if (
       !Number.isSafeInteger(now) ||
@@ -184,4 +169,62 @@ export function verifyGooglePrincipalContext(
   } catch {
     throw unavailable();
   }
+}
+
+const managementEnvelopeSchema = envelopeSchema.extend({ version: z.literal(3) });
+function verifyClaims(
+  encoded: string,
+  pin: Pick<GooglePrincipalPin, 'keyId' | 'publicKey'>,
+  domain: Buffer,
+  schema: typeof envelopeSchema | typeof managementEnvelopeSchema,
+): unknown {
+  if (!encoded || encoded.length > 8192 || !/^[A-Za-z0-9_-]+$/.test(encoded)) throw unavailable();
+  const envelope = schema.parse(JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')));
+  if (!pin.publicKey || pin.publicKey.length > 2048) throw unavailable();
+  const key = createPublicKey({
+    key: Buffer.from(pin.publicKey, 'base64'),
+    format: 'der',
+    type: 'spki',
+  });
+  if (
+    credentialAttestationPublicKey(key).keyId !== pin.keyId ||
+    pin.keyId !== envelope.keyId ||
+    !verify(
+      null,
+      Buffer.concat([domain, Buffer.from(envelope.payload)]),
+      key,
+      Buffer.from(envelope.signature, 'base64url'),
+    )
+  )
+    throw unavailable();
+  return JSON.parse(Buffer.from(envelope.payload, 'base64url').toString('utf8'));
+}
+
+export function verifySearchConsoleContext(
+  encoded: string,
+  token: string,
+  trust: {
+    keyId: string;
+    publicKey: string;
+    producer: string;
+    audience: string;
+    serverIds: string[];
+  },
+  now = Math.floor(Date.now() / 1000),
+): void {
+  const c = searchConsoleClaimsSchema.parse(
+    verifyClaims(encoded, trust, SEARCH_CONSOLE_DOMAIN, managementEnvelopeSchema),
+  );
+  if (
+    !Number.isSafeInteger(now) ||
+    c.issuedAt > now + GOOGLE_PRINCIPAL_CLOCK_SKEW_SECONDS ||
+    c.expiresAt <= now ||
+    c.expiresAt <= c.issuedAt ||
+    c.expiresAt - c.issuedAt > 60 ||
+    c.producer !== trust.producer ||
+    c.audience !== trust.audience ||
+    !trust.serverIds.includes(c.serverId) ||
+    c.accessTokenSha256 !== createHash('sha256').update(token).digest('hex')
+  )
+    throw unavailable();
 }
