@@ -9,6 +9,7 @@ export interface ConnectorEndpoint {
   path: string;
   package: McpPackage;
   auth?: 'oauth';
+  searchConsoleManagement?: true;
   googleMailPurpose?: 'gmail_send' | 'gmail_readonly';
 }
 

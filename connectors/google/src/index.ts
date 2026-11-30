@@ -122,7 +122,12 @@ export const endpoints: readonly ConnectorEndpoint[] = [
     auth: 'oauth',
     googleMailPurpose: 'gmail_readonly',
   },
-  { path: '/search-console/mcp', package: searchConsolePackage, auth: 'oauth' },
+  {
+    path: '/search-console/mcp',
+    package: searchConsolePackage,
+    auth: 'oauth',
+    searchConsoleManagement: true,
+  },
 ];
 export { GoogleContactsServer, GoogleDirectoryServer } from './contacts.js';
 export { GoogleGmailServer } from './gmail.js';

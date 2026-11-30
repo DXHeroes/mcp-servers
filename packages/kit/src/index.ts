@@ -40,11 +40,16 @@ export type {
 export {
   GOOGLE_PRINCIPAL_CLOCK_SKEW_SECONDS,
   verifyGooglePrincipalContext,
+  verifySearchConsoleContext,
 } from './utils/google-principal-context.js';
-export type { GooglePrincipalBinding } from './utils/google-principal-registry.js';
+export type {
+  GooglePrincipalBinding,
+  SearchConsoleTrust,
+} from './utils/google-principal-registry.js';
 export {
   googlePrincipalBindingSchema,
   googlePrincipalRegistrySchema,
+  searchConsoleTrustSchema,
 } from './utils/google-principal-registry.js';
 export type { ProviderExtraField, ProviderExtras } from './utils/provider-extras.js';
 export {

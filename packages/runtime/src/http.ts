@@ -73,6 +73,12 @@ export function createConnectorHttpServer(
           endpoint.auth,
           endpoint.providerExtraFields,
           pin,
+          endpoint.searchConsoleManagement &&
+            config.accessToken &&
+            config.searchConsoleTrust &&
+            new URL(config.searchConsoleTrust.audience).pathname.endsWith(endpoint.path)
+            ? config.searchConsoleTrust
+            : undefined,
         );
         if (req.method !== 'POST') throw new HttpFailure(405, 'method_not_allowed');
         const body = await readBody(req, config.maxBodyBytes);

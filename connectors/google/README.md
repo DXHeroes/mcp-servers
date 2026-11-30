@@ -516,23 +516,112 @@ released artifact, installed mount, real enrollment, Google grant or mail delive
 
 ## Google Search Console
 
-Map the offer ID `google-search-console` to the deployed connector URL ending in
-`/search-console/mcp`. Enable **Google Search Console API** in the OAuth client’s
-Google Cloud project. Configure a per-user Web client as described above and request
-`https://www.googleapis.com/auth/webmasters.readonly`. Each user needs access to the
-property in Search Console. The offer requests offline access and prompts users to
-choose an account and grant consent on connect and reconnect.
-[Google OAuth parameters](https://developers.google.com/identity/protocols/oauth2/web-server)
+Enable **Google Search Console API** in the Google Cloud project for your Web OAuth
+client. Register the gateway callback and map the `google-search-console` offer to the
+deployed `/search-console/mcp` endpoint. Use a per-user OAuth preset and set
+**Connector access** to the connector’s service bearer. The gateway requests `openid` to identify
+the Google account and `https://www.googleapis.com/auth/webmasters.readonly` for
+the six read tools. It requests offline access so it can refresh the user’s token.
+Each account needs access to its Search Console properties.
+[Google’s property permissions guide](https://support.google.com/webmasters/answer/7687615)
 
-| Read tool | Inputs and results |
+The catalog advertises the read-only Search Console scope. DXH Gateway adds `openid`
+during authorization. Configure the connector’s `MCP_ACCESS_TOKEN` (or
+`MCP_ACCESS_TOKEN_FILE`) to match the preset’s service bearer. Calls use
+`Authorization` for service authentication and a separate per-user Google access token.
+Management also requires the gateway’s consent confirmation bound to that token. A
+Google token carrying the broader scope alone exposes only reads.
+[Runtime authentication](../../docs/runtime.md)
+
+### Tools and property identifiers
+
+Start with `search_console_list_properties`. For an existing property, copy the exact
+`siteUrl` from its result, including the prefix and trailing slash where present
+(e.g. `sc-domain:example.com` or `https://example.com/blog/`).
+
+| Read tool | Inputs and result |
 | --- | --- |
-| `search_console_list_properties` | Lists the connected account’s properties and permission levels. |
-| `search_console_get_property` | Takes the exact `siteUrl` returned by the list and reads its permission level. |
-| `search_console_query_analytics` | Takes `siteUrl`, `startDate` and `endDate` (inclusive Pacific dates, up to 31 days), optional `dimensions` and `rowLimit` (default 10, maximum 100). Returns one report. |
-| `search_console_inspect_url` | Takes `siteUrl` and one absolute `inspectionUrl` in that property. Reads Google’s indexed version. |
+| `search_console_list_properties` | No inputs. Lists properties and the connected account’s permission level for each. |
+| `search_console_get_property` | `siteUrl`. Reads the account’s permission level for one property. |
+| `search_console_list_sitemaps` | `siteUrl` and optional `sitemapIndex` URL. Lists submissions for the property or children of the specified index. |
+| `search_console_get_sitemap` | `siteUrl` and `feedpath` (the absolute sitemap URL). Reads details of one submission. |
+| `search_console_query_analytics` | `siteUrl`, `startDate` and `endDate` (inclusive Pacific dates). Returns one page of search performance data. |
+| `search_console_inspect_url` | `siteUrl`, an absolute `inspectionUrl` inside that property and optional `languageCode`. Reads Google’s indexed version of that URL. |
 
-A domain property uses an identifier such as `sc-domain:example.com`. For a URL-prefix
-property, preserve the exact scheme, host and path from the property list. Search Analytics
-may return no rows for a valid query. URL Inspection uses per-site and per-project quotas.
-Check permissions and quota usage on a 403 and respect retry timing on a 429.
-[API reference](https://developers.google.com/webmaster-tools/v1/api_reference_index) · [Quota limits](https://developers.google.com/webmaster-tools/limits)
+For example, to get daily performance use
+`{"siteUrl":"sc-domain:example.com","startDate":"2026-10-01","endDate":"2026-10-07","dimensions":["date"]}`.
+The analytics query accepts the following optional fields.
+
+- `dimensions` groups rows by unique dimensions, including `date`, `hour`, `query`, `page`, `country`, `device`, `searchAppearance` and `brandedClassification`.
+- `type` selects the search type. The connector also accepts Google’s deprecated alias `searchType`. Use `aggregationType` to select aggregation and `dataState` to request `final`, `all` or `hourly_all` data.
+- `dimensionFilterGroups` supports AND groups with `filters` by dimension, operator and expression, plus `filterLists` for country or device. Google determines which combinations apply to a report.
+- `rowLimit` accepts 1–25,000 rows per call and defaults to 10. Use the zero-based `startRow` for pagination. Google can return an empty report and limits which rows are available. [Search Analytics query](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)
+
+Each call has a 20-second deadline. The connector accepts MCP request bodies up to 2 MiB and
+reads up to 2 MiB per successful Google response. An oversized response returns
+`RESPONSE_TOO_LARGE` without partial rows. Retry an analytics read with a smaller
+`rowLimit` or narrower query. Invalid inputs return `INVALID_ARGUMENTS`. For
+`PERMISSION_DENIED`, check the property grant and API enablement. For `RATE_LIMITED`,
+observe `retryAfterMs` when supplied and check the applicable site, user or project
+quota. [Google’s usage limits](https://developers.google.com/webmaster-tools/limits)
+
+### Enable property and sitemap management
+
+In **My connections**, choose **Enable Search Console management** on the existing
+Search Console connection. Select the same Google account and grant
+`openid` and `https://www.googleapis.com/auth/webmasters`. Google still enforces
+that account’s permissions on each property. The other connections in the profile
+keep their own grants.
+
+| Management tool | Inputs and effect |
+| --- | --- |
+| `search_console_add_property` | `siteUrl`. Adds the property to the connected account. |
+| `search_console_delete_property` | `siteUrl`. Removes the property from the connected account. |
+| `search_console_submit_sitemap` | `siteUrl` and `feedpath`. Submits the sitemap to Google. |
+| `search_console_delete_sitemap` | `siteUrl` and `feedpath`. Removes the sitemap submission from Search Console. |
+
+The gateway checks the Google account identifier on the current credential and the new
+grant before accepting management consent. If you cancel, choose another account, or
+Google returns insufficient permissions or unverifiable identity, the gateway keeps the
+previous credential. An older grant may lack the identity information needed for this
+check. Use **Reconnect** with the original account to establish a fresh read-only grant,
+then choose **Enable Search Console management**. A successful ordinary **Reconnect**
+also returns a management-enabled connection to read-only access.
+
+For a shared per-user connection, the discovery identity sets the tool list available
+to other members. To make management tools available to them, that identity must enable
+management and record the expanded list. Use **Refresh tool set** if needed. Each
+member still needs their own management consent and the relevant tool permissions.
+
+#### Deployment and rollback
+
+1. Deploy the updated Google connector first. Its existing read-only connections
+   work without attestation configuration.
+2. Configure the Gateway's protected Ed25519 private key in
+   `CREDENTIAL_ATTESTATION_KEY` (base64 PKCS8 DER) and its public origin in
+   `PUBLIC_URL`. Give the connector operator only the public verification material.
+   Keep the connector service bearer configured on both sides.
+3. Set `MCP_SEARCH_CONSOLE_TRUST_FILE` to an operator-controlled JSON file mounted
+   read-only in the connector, or set `MCP_SEARCH_CONSOLE_TRUST` directly.
+   Set `producer` to the Gateway origin, `audience` to the exact configured connector
+   URL (including the route), and `serverIds` to the Gateway MCP server IDs permitted
+   to deliver management grants to this route. Set `publicKey` to the base64 Ed25519
+   SPKI DER public key and `keyId` to the lowercase SHA-256 hex digest of those DER bytes.
+   Restart the connector to load the pins.
+4. Deploy the updated Gateway, then enable management on the selected connection.
+   Before storing the new token the Gateway lists tools with that token and its signed,
+   short-lived evidence. A failed check preserves the stored credential.
+5. Before rolling back either component, use the updated Gateway's **Reconnect** with
+   the original Google account on each management-enabled connection to restore a
+   read-only grant. Verify a property read and the absence of management tools for
+   each account. Refresh shared discovery tool sets. Only then roll back the Gateway
+   and connector. Older Gateways cannot decode management credential metadata.
+
+### Reports available only in Google’s web interface
+
+Sign in to Google Search Console with access to the property and select it before
+opening either report. The connector exposes neither report through MCP, including
+after management consent.
+
+- **Exact property-wide count for “Discovered – currently not indexed”**. Open **Indexing → Pages** and read the affected page count for that reason. Example URLs can be incomplete. URL Inspection describes one URL at a time and cannot establish the property total. [Page indexing report](https://support.google.com/webmasters/answer/7440203)
+- **Crawl stats**. For a root-level property, open **Settings → Crawl stats** to read total crawl requests, total download size and average response time for the displayed period. [Crawl Stats report](https://support.google.com/webmasters/answer/9679690)

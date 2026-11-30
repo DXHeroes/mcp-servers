@@ -1,7 +1,13 @@
 import { readFile } from 'node:fs/promises';
-import { type GooglePrincipalBinding, googlePrincipalBindingSchema } from '@dxheroes/mcp-kit';
+import {
+  type GooglePrincipalBinding,
+  googlePrincipalBindingSchema,
+  type SearchConsoleTrust,
+  searchConsoleTrustSchema,
+} from '@dxheroes/mcp-kit';
 
 export interface RuntimeConfig {
+  searchConsoleTrust?: SearchConsoleTrust;
   googlePrincipalBinding?: GooglePrincipalBinding;
   host: string;
   port: number;
@@ -55,7 +61,17 @@ export async function loadConfig(env: NodeJS.ProcessEnv = process.env): Promise<
       throw new Error('Invalid Google principal configuration');
     }
   }
+  const trust = await readSecret(env, 'MCP_SEARCH_CONSOLE_TRUST');
+  let searchConsoleTrust: SearchConsoleTrust | undefined;
+  if (trust !== undefined) {
+    try {
+      searchConsoleTrust = searchConsoleTrustSchema.parse(JSON.parse(trust));
+    } catch {
+      throw new Error('Invalid Search Console trust configuration');
+    }
+  }
   return {
+    ...(searchConsoleTrust ? { searchConsoleTrust } : {}),
     ...(googlePrincipalBinding ? { googlePrincipalBinding } : {}),
     host,
     port,

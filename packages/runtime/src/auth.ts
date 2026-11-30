@@ -6,7 +6,9 @@ import {
   type GooglePrincipalPin,
   type ProviderExtraField,
   type ProviderExtras,
+  type SearchConsoleTrust,
   verifyGooglePrincipalContext,
+  verifySearchConsoleContext,
 } from '@dxheroes/mcp-kit';
 import type { RuntimeConfig } from './config.js';
 
@@ -58,6 +60,7 @@ export function resolveCredential(
   auth?: 'oauth',
   providerExtraFields: readonly ProviderExtraField[] = [],
   googlePrincipalPin?: GooglePrincipalPin,
+  searchConsoleTrust?: SearchConsoleTrust,
 ): ApiKeyConfig | null {
   const mode = singleHeader(req, 'x-mcp-credential-mode') ?? 'shared';
   if (mode !== 'shared' && mode !== 'per_user')
@@ -85,7 +88,16 @@ export function resolveCredential(
     throw new HttpFailure(400, 'upstream_credential_required');
   const context = singleHeader(req, 'x-mcp-upstream-context');
   let providerExtras: ProviderExtras | undefined;
-  if (context !== undefined || googlePrincipalPin) {
+  let searchConsoleManagement = false;
+  if (context && searchConsoleTrust && auth === 'oauth' && mode === 'per_user' && secret) {
+    try {
+      verifySearchConsoleContext(context, secret, searchConsoleTrust);
+      searchConsoleManagement = true;
+    } catch {
+      throw new HttpFailure(403, 'invalid_upstream_context');
+    }
+  }
+  if (!searchConsoleManagement && (context !== undefined || googlePrincipalPin)) {
     if (auth !== 'oauth' || mode !== 'per_user')
       throw new HttpFailure(400, 'invalid_upstream_context');
     try {
@@ -110,6 +122,7 @@ export function resolveCredential(
     ? null
     : {
         apiKey: secret,
+        ...(searchConsoleManagement ? { searchConsoleManagement: true as const } : {}),
         headerName: 'Authorization',
         headerValue: secret,
         ...(providerExtras ? { providerExtras } : {}),
