@@ -24,22 +24,83 @@ const siteUrl = z
   .describe('Exact domain or URL-prefix property identifier returned by list_properties.');
 const sitesPath = 'webmasters/v3/sites';
 const propertyPath = (site: string) => `${sitesPath}/${encodeURIComponent(site)}`;
-const dimensions = z
-  .array(z.enum(['date', 'query', 'page', 'country', 'device', 'searchAppearance']))
-  .max(6)
-  .refine((values) => new Set(values).size === values.length, 'Dimensions must be unique.');
+const sitemapsPath = (site: string) => `${propertyPath(site)}/sitemaps`;
+const sitemapPath = (site: string, feedpath: string) =>
+  `${sitemapsPath(site)}/${encodeURIComponent(feedpath)}`;
+const propertyInput = z.strictObject({ siteUrl });
+const sitemapInput = z.strictObject({ siteUrl, feedpath: webUrl });
+const filterDimension = z.enum([
+  'query',
+  'page',
+  'country',
+  'device',
+  'searchAppearance',
+  'brandedClassification',
+]);
+const groupDimension = z.enum([...filterDimension.options, 'date', 'hour']);
+const searchType = z.enum([
+  'web',
+  'image',
+  'video',
+  'news',
+  'discover',
+  'googleNews',
+  'webMultimodal',
+]);
+const filterGroup = z.strictObject({
+  groupType: z.literal('and').optional(),
+  filters: z
+    .array(
+      z.strictObject({
+        dimension: filterDimension,
+        operator: z
+          .enum([
+            'equals',
+            'notEquals',
+            'contains',
+            'notContains',
+            'includingRegex',
+            'excludingRegex',
+          ])
+          .optional(),
+        expression: z.string().max(4096),
+      }),
+    )
+    .optional(),
+  filterLists: z
+    .array(
+      z.strictObject({
+        dimension: z.enum(['country', 'device']),
+        expressions: z.array(z.string()).max(1000),
+      }),
+    )
+    .optional(),
+});
 const report = z
   .strictObject({
     siteUrl,
     startDate: z.iso.date(),
     endDate: z.iso.date(),
-    dimensions: dimensions.optional(),
-    rowLimit: z.number().int().min(1).max(100).default(10),
+    dimensions: z
+      .array(groupDimension)
+      .refine((values) => new Set(values).size === values.length, 'Dimensions must be unique.')
+      .optional(),
+    type: searchType.optional(),
+    searchType: searchType.optional().describe('Deprecated Google alias for type.'),
+    dimensionFilterGroups: z.array(filterGroup).optional(),
+    aggregationType: z.enum(['auto', 'byPage', 'byProperty', 'byNewsShowcasePanel']).optional(),
+    dataState: z
+      .string()
+      .regex(/^(?:[Aa][Ll][Ll]|[Ff][Ii][Nn][Aa][Ll]|[Hh][Oo][Uu][Rr][Ll][Yy]_[Aa][Ll][Ll])$/)
+      .optional()
+      .describe('final, all or hourly_all (case insensitive).'),
+    rowLimit: z.number().int().min(1).max(25000).default(10),
+    startRow: z.int32().nonnegative().optional(),
   })
-  .refine(({ startDate, endDate }) => {
-    const days = (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000;
-    return days >= 0 && days < 31;
-  }, 'Select up to 31 consecutive days.');
+  .refine(
+    ({ startDate, endDate }) => startDate <= endDate,
+    'Start date must precede or equal end date.',
+  );
 
 function failure(code: string, status?: number, retryAfterMs?: number) {
   const error = { code, status, retryAfterMs };
@@ -55,6 +116,7 @@ function operation<Schema extends z.ZodType>(
   description: string,
   schema: Schema,
   request: (client: GoogleClient, args: z.output<Schema>) => Promise<Record<string, unknown>>,
+  access: 'read' | 'write' | 'delete' = 'read',
 ) {
   return {
     tool: {
@@ -62,8 +124,8 @@ function operation<Schema extends z.ZodType>(
       description,
       inputSchema: z.toJSONSchema(schema, { io: 'input' }) as McpTool['inputSchema'],
       annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
+        readOnlyHint: access === 'read',
+        destructiveHint: access === 'delete',
         idempotentHint: true,
         openWorldHint: true,
       },
@@ -90,12 +152,53 @@ const operations = [
   operation(
     'search_console_get_property',
     'Read the connected account’s permission level for one property.',
-    z.strictObject({ siteUrl }),
+    propertyInput,
     (client, args) => client.request('GET', propertyPath(args.siteUrl), {}),
   ),
   operation(
+    'search_console_add_property',
+    'Add a property to the connected account.',
+    propertyInput,
+    (client, { siteUrl }) => client.request('PUT', propertyPath(siteUrl), {}),
+    'write',
+  ),
+  operation(
+    'search_console_delete_property',
+    'Remove a property from the connected account.',
+    propertyInput,
+    (client, { siteUrl }) => client.request('DELETE', propertyPath(siteUrl), {}),
+    'delete',
+  ),
+  operation(
+    'search_console_list_sitemaps',
+    'List sitemaps for a property, optionally limited to one sitemap index.',
+    z.strictObject({ siteUrl, sitemapIndex: webUrl.optional() }),
+    (client, { siteUrl, sitemapIndex }) =>
+      client.request('GET', sitemapsPath(siteUrl), { sitemapIndex }),
+  ),
+  operation(
+    'search_console_get_sitemap',
+    'Read details of a submitted sitemap.',
+    sitemapInput,
+    (client, { siteUrl, feedpath }) => client.request('GET', sitemapPath(siteUrl, feedpath), {}),
+  ),
+  operation(
+    'search_console_submit_sitemap',
+    'Submit a sitemap for a property.',
+    sitemapInput,
+    (client, { siteUrl, feedpath }) => client.request('PUT', sitemapPath(siteUrl, feedpath), {}),
+    'write',
+  ),
+  operation(
+    'search_console_delete_sitemap',
+    'Remove a sitemap submission from a property.',
+    sitemapInput,
+    (client, { siteUrl, feedpath }) => client.request('DELETE', sitemapPath(siteUrl, feedpath), {}),
+    'delete',
+  ),
+  operation(
     'search_console_query_analytics',
-    'Query one Search Analytics report for up to 31 inclusive Pacific dates and 1–100 rows (default 10).',
+    'Query one Search Analytics report for inclusive Pacific dates. Use startRow to paginate 1–25,000 rows per request (default 10).',
     report,
     (client, { siteUrl, ...body }) =>
       client.request('POST', `${propertyPath(siteUrl)}/searchAnalytics/query`, {}, body),
@@ -103,10 +206,13 @@ const operations = [
   operation(
     'search_console_inspect_url',
     'Read the Google index status of one URL under this property.',
-    z.strictObject({ siteUrl, inspectionUrl: webUrl }),
+    z.strictObject({ siteUrl, inspectionUrl: webUrl, languageCode: z.string().min(1).optional() }),
     (client, body) => client.request('POST', 'v1/urlInspection/index:inspect', {}, body),
   ),
 ];
+
+// The current endpoint requests webmasters.readonly and cannot dispatch management tools.
+const readOperations = operations.filter(({ tool }) => tool.annotations.readOnlyHint);
 
 export class GoogleSearchConsoleServer extends McpServer {
   private readonly client: GoogleClient | null;
@@ -123,10 +229,10 @@ export class GoogleSearchConsoleServer extends McpServer {
     throw new Error('Resource not found');
   }
   async listTools(): Promise<McpTool[]> {
-    return operations.map(({ tool }) => tool);
+    return readOperations.map(({ tool }) => tool);
   }
   async callTool(name: string, input: unknown, context?: ToolCallContext) {
-    const operation = operations.find(({ tool }) => tool.name === name);
+    const operation = readOperations.find(({ tool }) => tool.name === name);
     if (!operation) return failure('UNKNOWN_TOOL');
     const client = this.client;
     if (!client) throw new UpstreamCredentialInvalidError();
@@ -136,7 +242,11 @@ export class GoogleSearchConsoleServer extends McpServer {
       if (error instanceof UpstreamCredentialInvalidError) throw error;
       if (error instanceof GoogleApiError) {
         return failure(
-          error.status === 429 ? 'RATE_LIMITED' : 'PROVIDER_ERROR',
+          error.status === 429 || error.quotaExceeded
+            ? 'RATE_LIMITED'
+            : error.status === 403
+              ? 'PERMISSION_DENIED'
+              : 'PROVIDER_ERROR',
           error.status,
           error.retryAfterMs,
         );

@@ -19,8 +19,68 @@ export class GoogleApiError extends Error {
   constructor(
     readonly status: number,
     readonly retryAfterMs?: number,
+    readonly quotaExceeded = false,
   ) {
     super(`Google API request failed (${status})`);
+  }
+}
+
+async function readBoundedText(
+  response: Response,
+  signal: AbortSignal,
+  limit: number,
+): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const cancel = () => {
+    void reader.cancel().catch(() => {});
+  };
+  try {
+    signal.throwIfAborted();
+    signal.addEventListener('abort', cancel, { once: true });
+    while (true) {
+      signal.throwIfAborted();
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > limit) throw new GoogleResponseTooLargeError();
+      chunks.push(part.value);
+    }
+    signal.throwIfAborted();
+    return Buffer.concat(chunks).toString('utf8');
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+const quotaReasons = new Set([
+  'quotaExceeded',
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+  'dailyLimitExceeded',
+  'dailyLimitExceededUnreg',
+  'RATE_LIMIT_EXCEEDED',
+  'QUOTA_EXCEEDED',
+]);
+
+async function isQuotaResponse(response: Response, signal: AbortSignal): Promise<boolean> {
+  try {
+    const payload = JSON.parse(await readBoundedText(response, signal, 32 * 1024));
+    const error = payload?.error;
+    return (
+      error?.status === 'RESOURCE_EXHAUSTED' ||
+      [error?.errors, error?.details].some(
+        (entries) =>
+          Array.isArray(entries) && entries.some((entry) => quotaReasons.has(entry?.reason)),
+      )
+    );
+  } catch {
+    signal.throwIfAborted();
+    return false;
   }
 }
 
@@ -88,8 +148,9 @@ export class GoogleClient {
             },
             ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
           });
-          // Error bodies are never returned or retained, including responses discarded for retry.
-          if (!response.ok) await response.body?.cancel();
+          // Only a Search Console 403 needs a bounded read of Google's machine-readable reason.
+          if (!response.ok && !(this.service === 'searchConsole' && response.status === 403))
+            await response.body?.cancel();
           return response;
         },
       );
@@ -99,37 +160,16 @@ export class GoogleClient {
           response.status,
           rateLimit?.nextWaitMs ??
             parseRetryAfterMs(response.headers.get('retry-after'), Date.now()),
+          this.service === 'searchConsole' &&
+            response.status === 403 &&
+            (await isQuotaResponse(response, signal)),
         );
       if (response.status === 204 || response.status === 205) return { success: true };
-      const reader = response.body?.getReader();
-      if (!reader) return { success: true };
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      const cancel = () => {
-        void reader.cancel().catch(() => {});
-      };
-      try {
-        signal.throwIfAborted();
-        signal.addEventListener('abort', cancel, { once: true });
-        while (true) {
-          signal.throwIfAborted();
-          const part = await reader.read();
-          if (part.done) break;
-          size += part.value.byteLength;
-          if (size > 2 * 1024 * 1024) throw new GoogleResponseTooLargeError();
-          chunks.push(part.value);
-        }
-        signal.throwIfAborted();
-        const text = Buffer.concat(chunks).toString('utf8');
-        const result: unknown = text ? JSON.parse(text) : { success: true };
-        if (!result || typeof result !== 'object' || Array.isArray(result))
-          throw new Error('Invalid Google response');
-        return result as Record<string, unknown>;
-      } finally {
-        signal.removeEventListener('abort', cancel);
-        await reader.cancel().catch(() => {});
-        reader.releaseLock();
-      }
+      const text = await readBoundedText(response, signal, 2 * 1024 * 1024);
+      const result: unknown = text ? JSON.parse(text) : { success: true };
+      if (!result || typeof result !== 'object' || Array.isArray(result))
+        throw new Error('Invalid Google response');
+      return result as Record<string, unknown>;
     });
   }
 }
