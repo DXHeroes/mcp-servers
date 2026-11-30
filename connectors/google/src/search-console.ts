@@ -211,13 +211,15 @@ const operations = [
   ),
 ];
 
-// The current endpoint requests webmasters.readonly and cannot dispatch management tools.
+// A token alone grants only read access, including a token with incidental provider scopes.
 const readOperations = operations.filter(({ tool }) => tool.annotations.readOnlyHint);
 
 export class GoogleSearchConsoleServer extends McpServer {
+  private readonly allowedOperations: typeof operations;
   private readonly client: GoogleClient | null;
   constructor(credential: ApiKeyConfig | null) {
     super();
+    this.allowedOperations = credential?.searchConsoleManagement ? operations : readOperations;
     this.client = credential?.apiKey ? new GoogleClient(credential.apiKey, 'searchConsole') : null;
   }
   async initialize(): Promise<void> {}
@@ -229,10 +231,10 @@ export class GoogleSearchConsoleServer extends McpServer {
     throw new Error('Resource not found');
   }
   async listTools(): Promise<McpTool[]> {
-    return readOperations.map(({ tool }) => tool);
+    return this.allowedOperations.map(({ tool }) => tool);
   }
   async callTool(name: string, input: unknown, context?: ToolCallContext) {
-    const operation = readOperations.find(({ tool }) => tool.name === name);
+    const operation = this.allowedOperations.find(({ tool }) => tool.name === name);
     if (!operation) return failure('UNKNOWN_TOOL');
     const client = this.client;
     if (!client) throw new UpstreamCredentialInvalidError();

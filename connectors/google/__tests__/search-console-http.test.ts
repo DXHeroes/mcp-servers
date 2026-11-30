@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { createConnectorHttpServer } from '@dxheroes/mcp-runtime';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -57,6 +58,7 @@ for (const era of ['auto', 'legacy'] as const) {
     const nativeFetch = globalThis.fetch;
     let providerCalls = 0;
     let revoked = false;
+    const writes: string[] = [];
     const tokens = ['personal', 'workspace', 'renewed-personal'];
     vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
@@ -72,6 +74,11 @@ for (const era of ['auto', 'legacy'] as const) {
       const siteUrl = sites[account];
       const property = { siteUrl, permissionLevel: 'siteFullUser' };
       const propertyPath = `/webmasters/v3/sites/${encodeURIComponent(siteUrl)}`;
+      if (init?.method === 'PUT' || init?.method === 'DELETE') {
+        expect(token).toBe('renewed-personal');
+        writes.push(`${init.method} ${url.pathname}`);
+        return new Response(null, { status: 204 });
+      }
       if (init?.method === 'GET' && url.pathname === '/webmasters/v3/sites')
         return Response.json({ siteEntry: [property] });
       if (init?.method === 'GET' && url.pathname === propertyPath) return Response.json(property);
@@ -160,7 +167,7 @@ for (const era of ['auto', 'legacy'] as const) {
     );
     await new Promise<void>((resolve) => runtime.server.listen(0, '127.0.0.1', resolve));
     const clients: Client[] = [];
-    async function connect(token: string) {
+    async function connect(token: string, managementContext?: string) {
       const client = new Client(
         { name: 'search-console-test', version: '1' },
         era === 'auto' ? { versionNegotiation: { mode: 'auto' } } : {},
@@ -172,6 +179,7 @@ for (const era of ['auto', 'legacy'] as const) {
           requestInit: {
             headers: {
               Authorization: 'Bearer connector-service',
+              ...(managementContext ? { 'X-MCP-Upstream-Context': managementContext } : {}),
               'X-MCP-Credential-Mode': 'per_user',
               'X-MCP-Upstream-Credential': Buffer.from(token).toString('base64url'),
             },
@@ -289,6 +297,37 @@ for (const era of ['auto', 'legacy'] as const) {
       });
       const renewed = await connect('renewed-personal');
       await check(renewed, 0);
+      const token = 'renewed-personal';
+      const proof = createHmac('sha256', 'connector-service')
+        .update('search-console-management-v1\0')
+        .update(token)
+        .digest('base64url');
+      const context = Buffer.from(
+        JSON.stringify({ version: 3, searchConsoleManagement: proof }),
+      ).toString('base64url');
+      const manager = await connect(token, context);
+      const mutations = [
+        ['search_console_add_property', 'PUT', false],
+        ['search_console_delete_property', 'DELETE', true],
+        ['search_console_submit_sitemap', 'PUT', false],
+        ['search_console_delete_sitemap', 'DELETE', true],
+      ] as const;
+      const advertised = (await manager.listTools()).tools;
+      for (const [name, method, destructive] of mutations) {
+        expect(advertised.find((tool) => tool.name === name)?.annotations).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint: destructive,
+        });
+        const sitemap = name.endsWith('sitemap');
+        const args = { siteUrl: sites[0], ...(sitemap ? { feedpath } : {}) };
+        expect((await renewed.callTool({ name, arguments: args })).isError).toBe(true);
+        expect((await manager.callTool({ name, arguments: args })).isError).not.toBe(true);
+        expect(writes.at(-1)).toBe(
+          `${method} /webmasters/v3/sites/${encodeURIComponent(sites[0])}${sitemap ? `/sitemaps/${encodeURIComponent(feedpath)}` : ''}`,
+        );
+      }
+      expect(writes).toHaveLength(4);
+      await expect(connect('workspace', context)).rejects.toThrow();
       expect(await work.callTool({ name: tools.list, arguments: {} })).toMatchObject({
         structuredContent: { siteEntry: [{ siteUrl: sites[1] }] },
       });

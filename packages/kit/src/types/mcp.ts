@@ -68,6 +68,8 @@ export interface McpGetPromptResult {
   messages: McpPromptMessage[];
 }
 export interface ApiKeyConfig {
+  /** A service-authenticated, token-bound Search Console consent from the gateway. */
+  searchConsoleManagement?: true;
   /** Runtime-only, selected OAuth token metadata; never accepted from tool arguments. */
   providerExtras?: import('../utils/provider-extras.js').ProviderExtras;
 

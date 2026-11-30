@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import {
   type ApiKeyConfig,
@@ -58,6 +58,7 @@ export function resolveCredential(
   auth?: 'oauth',
   providerExtraFields: readonly ProviderExtraField[] = [],
   googlePrincipalPin?: GooglePrincipalPin,
+  searchConsoleServiceKey?: string,
 ): ApiKeyConfig | null {
   const mode = singleHeader(req, 'x-mcp-credential-mode') ?? 'shared';
   if (mode !== 'shared' && mode !== 'per_user')
@@ -85,7 +86,22 @@ export function resolveCredential(
     throw new HttpFailure(400, 'upstream_credential_required');
   const context = singleHeader(req, 'x-mcp-upstream-context');
   let providerExtras: ProviderExtras | undefined;
-  if (context !== undefined || googlePrincipalPin) {
+  let searchConsoleManagement = false;
+  if (context && searchConsoleServiceKey && auth === 'oauth' && mode === 'per_user' && secret) {
+    // Compare the canonical envelope without accepting any caller-selected fields.
+    const proof = createHmac('sha256', searchConsoleServiceKey)
+      .update('search-console-management-v1\0')
+      .update(secret)
+      .digest('base64url');
+    const expected = Buffer.from(
+      JSON.stringify({ version: 3, searchConsoleManagement: proof }),
+    ).toString('base64url');
+    const actualBytes = Buffer.from(context);
+    const expectedBytes = Buffer.from(expected);
+    searchConsoleManagement =
+      actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
+  }
+  if (!searchConsoleManagement && (context !== undefined || googlePrincipalPin)) {
     if (auth !== 'oauth' || mode !== 'per_user')
       throw new HttpFailure(400, 'invalid_upstream_context');
     try {
@@ -110,6 +126,7 @@ export function resolveCredential(
     ? null
     : {
         apiKey: secret,
+        ...(searchConsoleManagement ? { searchConsoleManagement: true as const } : {}),
         headerName: 'Authorization',
         headerValue: secret,
         ...(providerExtras ? { providerExtras } : {}),
