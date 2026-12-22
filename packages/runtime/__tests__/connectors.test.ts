@@ -150,7 +150,7 @@ it('Gemini stdio research keeps provider progress diagnostics off the JSON-RPC s
     });
     expect(result.isError).not.toBe(true);
     const metadata = { interactionId: 'synthetic-interaction', status: 'completed', citations: [] };
-    expect(result.structuredContent).toEqual(metadata);
+    expect(result.structuredContent).toEqual({ ...metadata, text: 'Synthetic stdio research' });
     expect(result.content).toEqual([
       { type: 'text', text: 'Synthetic stdio research' },
       { type: 'text', text: JSON.stringify(metadata) },

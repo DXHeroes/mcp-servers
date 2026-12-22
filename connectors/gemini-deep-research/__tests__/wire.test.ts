@@ -79,18 +79,25 @@ it('chains a report and two follow-ups through standard MCP result fields', asyn
       return result;
     }
     const initial = await call('deep_research', { topic: 'Research' });
-    expect(initial.structuredContent).toEqual({
+    // Clients that support structured results may show the model nothing else.
+    const metadata = {
       interactionId: report.id,
       status: 'completed',
       citations: ['https://source.example/'],
-    });
+    };
+    expect(initial.structuredContent).toEqual({ ...metadata, text: 'Report' });
     expect(initial.content[0].text).toBe('Report');
-    expect(initial.metadata).toEqual(initial.structuredContent);
+    expect(JSON.parse(initial.content[1].text)).toEqual(metadata);
+    expect(initial.metadata).toEqual(metadata);
     const follow = await call('deep_research_followup', {
       interactionId: initial.structuredContent.interactionId,
       question: 'Explain',
     });
-    expect(follow.structuredContent).toEqual({ interactionId: answer.id, status: 'completed' });
+    expect(follow.structuredContent).toEqual({
+      interactionId: answer.id,
+      status: 'completed',
+      text: 'Answer',
+    });
     expect(follow.content[0].text).toBe('Answer');
     const { interactionId } = JSON.parse(follow.content[1].text);
     expect(interactionId).toBe(answer.id);

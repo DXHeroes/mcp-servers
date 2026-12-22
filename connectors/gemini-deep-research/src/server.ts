@@ -262,7 +262,13 @@ export class GeminiDeepResearchMcpServer extends McpServer {
     }
   }
 
+  /**
+   * The text travels twice on purpose. A client that supports `structuredContent`
+   * may hand the model only that and drop the text blocks; without `text` there, a
+   * paid report ended as an ID and a list of links.
+   */
   private completedResearch(result: DeepResearchResult) {
+    const text = this.researchText(result.content, result.interactionId);
     const metadata = {
       interactionId: result.interactionId,
       status: result.status,
@@ -270,10 +276,10 @@ export class GeminiDeepResearchMcpServer extends McpServer {
     };
     return {
       content: [
-        { type: 'text', text: this.researchText(result.content, result.interactionId) },
+        { type: 'text', text },
         { type: 'text', text: JSON.stringify(metadata) },
       ],
-      structuredContent: metadata,
+      structuredContent: { ...metadata, text },
       metadata,
     };
   }

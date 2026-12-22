@@ -366,10 +366,13 @@ describe('GeminiDeepResearchMcpServer', () => {
 
       const result = (await server.callTool('deep_research', { topic: 'x' })) as {
         content: Array<{ text: string }>;
+        structuredContent: { text: string };
       };
 
-      expect(result.content[0]?.text).toContain('NOT');
-      expect(result.content[0]?.text).toContain('missing, not empty');
+      for (const text of [result.content[0]?.text, result.structuredContent.text]) {
+        expect(text).toContain('NOT');
+        expect(text).toContain('missing, not empty');
+      }
     });
 
     it('should send a string for deep_research_followup even when content is missing', async () => {
