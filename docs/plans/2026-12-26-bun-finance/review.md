@@ -158,7 +158,7 @@ Ověřil opravu všech 11 důležitých a deseti drobných připomínek.
 Šest drobných bodů zůstává odložených z důvodů v tabulce výše.
 Další závadu v opravách nenašel.
 
-Druhý hodnotitel prověřil úplnost. U všech 24 kritérií porovnal
+Dne 26. prosince 2026 druhý hodnotitel potvrdil úplnost. U všech 24 kritérií porovnal
 jednotlivá tvrzení s výsledky, kódem a původními posudky. Znovu
 přepočítal 1 240 částek podle 155 kurzů ČNB. Nenašel chybějící důkaz
 pro tuto fázi, opomenutou oblast ani připomínku bez rozhodnutí.

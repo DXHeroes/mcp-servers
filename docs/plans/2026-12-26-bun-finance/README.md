@@ -4,7 +4,7 @@ title: Bun a finanční konektory MCP
 tier: full
 kind: code
 phase: report
-status: active
+status: done
 branch: feat/finance-connectors
 base: main
 target: main
@@ -19,8 +19,8 @@ updated: 2026-12-26
 instalaci a spouštění příkazů na Bun. Od `c6d627c` spouští CI i každý
 obraz konektoru. Druhý PR přidá pět nástrojů pro čtení výpisů Fio,
 kurzy ČNB a ověření DIČ ve VIES. Samostatné servery dál běží na Node.js.
-[Nezávislá kontrola](review.md#výsledek-nezávislé-kontroly) potvrdila
-opravy i úplnost podkladů pro druhý PR.
+[Závěrečná zpráva](report.md) shrnuje výsledky všech 24 kritérií
+a ukazuje, které kontroly je třeba zopakovat po sloučení.
 
 ## Stav a otevřené body
 
@@ -36,7 +36,8 @@ Dva původní testy prohlížeče dál selhávají. [Výsledky](log.md) odlišuj
 běh původní sady od zkoušky v upravené kopii.
 
 Ve veřejné historii se všech 507 souborů mimo plán shoduje s otestovanou
-verzí. Zbývá připojit zprávu a ověřit výslednou revizi před odesláním.
+verzí. [Nezávislá kontrola](review.md#výsledek-nezávislé-kontroly)
+potvrdila opravy i úplnost podkladů pro druhý PR.
 Po sloučení ověříme CI, veřejný archiv a čisté sestavení hostitele.
 Betu ověříme až po začlenění výchozí větve s Bunem a sloučení navazující
 změny podle [postupu doručení](rollout.md).
@@ -65,6 +66,7 @@ změny podle [postupu doručení](rollout.md).
 - [Pořadí PR, ověření bety a návrat](rollout.md) odděluje doručení v obou repozitářích.
 - [Průběh](log.md)
 - [Závěrečná kontrola](review.md)
+- [Výsledky, meze ověření a postup pro správce](report.md)
 - [Předání během plánování](handoffs/handoff-2026-12-26-1236.md)
 - [Předání k implementaci](handoffs/handoff-2026-12-26-1349.md)
 - [Předání ke kontrole](handoffs/handoff-2026-12-26-2055.md)

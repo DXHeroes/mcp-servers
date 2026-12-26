@@ -104,3 +104,10 @@ nezměněné sady bez mezipaměti prošlo 12 964 testů ve Vitestu a 526 v Node.
 
 Veřejný archiv druhého PR, CI po jeho sloučení a běžící beta jsou dosud
 neověřené. Pořadí dalších kontrol určuje [postup doručení](rollout.md).
+
+## 26. prosince 2026 · Závěrečná zpráva
+
+Ve 21:58:58 UTC prošly po nezávislé kontrole všechny čtyři příkazy
+z [testovací strategie](test-strategy.md). [Zpráva](report.md) zachycuje
+stav před otevřením druhého PR. Od poslední kontroly kódu se změnily
+jen dokumenty plánu.
