@@ -1,0 +1,23 @@
+{
+  "accountStatement": {
+    "info": {
+      "currency": "CZK",
+      "dateStart": "2025-01-03",
+      "dateEnd": "2025-01-04",
+      "yearList": 2025,
+      "idList": 7,
+      "openingBalance": -0.00,
+      "closingBalance": -10.50
+    },
+    "transactionList": {
+      "transaction": [
+        {
+          "column22": { "value": 9007199254740993 },
+          "column0": { "value": "2025-01-03T22:15:00+0100" },
+          "column1": { "value": -10.50 },
+          "column14": { "value": "CZK" }
+        }
+      ]
+    }
+  }
+}

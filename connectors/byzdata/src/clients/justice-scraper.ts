@@ -1,9 +1,36 @@
 import * as cheerio from 'cheerio';
-import { fetchHtml as fetchUpstreamHtml } from '../utils/http.js';
+import { ByzdataError, fetchHtml as fetchUpstreamHtml } from '../utils/http.js';
 
 const BASE_URL = 'https://or.justice.cz/ias/ui';
 
 const subjektIdCache = new Map<string, number>();
+
+const MAX_HTML_DEPTH = 256;
+
+function loadRegisterPage(html: string): cheerio.CheerioAPI {
+  const $ = cheerio.load(html);
+  // Walk the parsed tree iteratively before handing it to recursive selectors.
+  const stack = $.root()
+    .contents()
+    .toArray()
+    .map((node) => ({ node, depth: 0 }));
+  while (stack.length) {
+    const entry = stack.pop();
+    if (!entry) break;
+    const { node, depth } = entry;
+    if (depth > MAX_HTML_DEPTH) {
+      throw new ByzdataError(
+        `justice.cz returned a page nested more than ${MAX_HTML_DEPTH} levels deep`,
+        'UPSTREAM_ERROR',
+        'justice.cz',
+      );
+    }
+    if ('children' in node) {
+      for (const child of node.children) stack.push({ node: child, depth: depth + 1 });
+    }
+  }
+  return $;
+}
 
 /**
  * Fetch a register page.
@@ -95,7 +122,7 @@ export class JusticeScraper {
 
     const url = `${BASE_URL}/rejstrik-firma.vysledky?subjektId=${subjektId}&typ=PLATNY`;
     const html = await fetchHtml(url);
-    const $ = cheerio.load(html);
+    const $ = loadRegisterPage(html);
 
     const result: JusticeCompanyExtract = {
       name: null,
@@ -202,7 +229,7 @@ export class JusticeScraper {
 
     const url = `${BASE_URL}/vypis-sl-firma?subjektId=${subjektId}`;
     const html = await fetchHtml(url);
-    const $ = cheerio.load(html);
+    const $ = loadRegisterPage(html);
 
     const documents: JusticeDocument[] = [];
 
@@ -239,7 +266,7 @@ export class JusticeScraper {
     const encodedName = encodeURIComponent(name);
     const url = `${BASE_URL}/rejstrik-$ospisovaZnacka?nazev=${encodedName}&jenPlatne=PLATNY&polozek=50`;
     const html = await fetchHtml(url);
-    const $ = cheerio.load(html);
+    const $ = loadRegisterPage(html);
 
     const results: JusticePersonResult[] = [];
 

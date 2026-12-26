@@ -25,7 +25,7 @@
       "id": "byzdata",
       "name": "ByzData",
       "description": "Czech business registry MCP \u2014 search companies, check health, insolvency, relations, documents from ARES, Justice.cz, and ISIR. 9 tools for comprehensive Czech company data analysis.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "endpoint": {
         "transport": "streamable-http",
         "url": "https://byzdata.connectors.example.com/mcp"
@@ -36,6 +36,23 @@
         "defaultCredentialMode": "shared"
       },
       "author": "DX Heroes"
+    },
+    {
+      "id": "cnb",
+      "name": "Czech National Bank",
+      "description": "Read Czech National Bank daily rates and convert amounts to CZK.",
+      "version": "0.1.0",
+      "auth": {
+        "type": "none",
+        "credentialModes": ["shared"],
+        "defaultCredentialMode": "shared"
+      },
+      "docsUrl": "https://api.cnb.cz/cnbapi/api-docs",
+      "author": "DX Heroes",
+      "endpoint": {
+        "transport": "streamable-http",
+        "url": "https://cnb.connectors.example.com/mcp"
+      }
     },
     {
       "id": "fakturoid",
@@ -56,6 +73,26 @@
       },
       "docsUrl": "https://www.fakturoid.cz/api/v3",
       "author": "DX Heroes"
+    },
+    {
+      "id": "fio",
+      "name": "Fio banka",
+      "description": "Read balances and transactions by date range or statement number.",
+      "version": "0.1.0",
+      "auth": {
+        "type": "api_key",
+        "credentialModes": ["shared", "per_user"],
+        "defaultCredentialMode": "shared",
+        "credentialDelivery": "connector_base64url",
+        "credentialLabel": "Fio read-only token",
+        "apiKeyHint": "Use a 64-character read-only token from Fio internet banking."
+      },
+      "docsUrl": "https://www.fio.cz/docs/cz/API_Bankovnictvi.pdf",
+      "author": "DX Heroes",
+      "endpoint": {
+        "transport": "streamable-http",
+        "url": "https://fio.connectors.example.com/mcp"
+      }
     },
     {
       "id": "gemini-decisions",
@@ -138,7 +175,7 @@
       "id": "toggl",
       "name": "Toggl Track",
       "description": "Time tracking via the Toggl Track API: start and stop timers, log and correct time entries, manage projects, tasks, clients and tags, and run summary, detailed and weekly reports. Tasks and client archiving require a paid Toggl plan; deletions are permanent, so the delete tools are annotated as destructive for per-profile approval.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "endpoint": {
         "transport": "streamable-http",
         "url": "https://toggl.connectors.example.com/mcp"
@@ -152,6 +189,23 @@
       },
       "docsUrl": "https://engineering.toggl.com/docs/api/",
       "author": "DX Heroes"
+    },
+    {
+      "id": "vies",
+      "name": "VIES",
+      "description": "Check a VAT number with the European Commission's VIES service.",
+      "version": "0.1.0",
+      "auth": {
+        "type": "none",
+        "credentialModes": ["shared"],
+        "defaultCredentialMode": "shared"
+      },
+      "docsUrl": "https://ec.europa.eu/assets/taxud/vow-information/swagger_publicVAT.yaml",
+      "author": "DX Heroes",
+      "endpoint": {
+        "transport": "streamable-http",
+        "url": "https://vies.connectors.example.com/mcp"
+      }
     }
   ]
 }

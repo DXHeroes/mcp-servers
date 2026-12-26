@@ -8,12 +8,15 @@ import { createConnectorHttpServer } from '../src/http.js';
 const connectors = [
   ['abra-flexi', 30, 'https://203.0.113.10/c/fixture|fixture:synthetic'],
   ['byzdata', 9, undefined],
+  ['cnb', 2, undefined],
   ['fakturoid', 45, 'fixture:client:synthetic'],
+  ['fio', 2, 'f'.repeat(64)],
   ['gemini-decisions', 1, 'synthetic-fixture'],
   ['gemini-deep-research', 2, 'synthetic-fixture'],
   ['merk', 23, 'synthetic-fixture'],
   ['postgres', 2, 'postgresql://fixture:synthetic@127.0.0.1/fixture?sslmode=disable'],
   ['toggl', 37, 'synthetic-fixture'],
+  ['vies', 1, undefined],
 ] as const;
 for (const [id, count, credential] of connectors) {
   it(`${id} exposes the exact connector surface and handles actual HTTP calls in both eras`, async () => {

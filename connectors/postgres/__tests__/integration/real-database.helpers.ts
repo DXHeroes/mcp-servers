@@ -236,7 +236,7 @@ function tcpReachable(host: string): Promise<boolean> {
  *
  * The port probe alone is not enough — an open port proves nothing about the
  * protocol or the password — so a real `SELECT 1` through the package's own
- * client is what qualifies a host. Anything else is a skip.
+ * client is what qualifies a host.
  */
 async function findServer(): Promise<string | null> {
   for (const host of HOST_CANDIDATES) {
@@ -257,6 +257,9 @@ async function findServer(): Promise<string | null> {
 export const SERVER_HOST = await findServer();
 
 if (SERVER_HOST === null) {
+  if (process.env.POSTGRES_TEST_REQUIRED) {
+    throw new Error('POSTGRES_TEST_REQUIRED is set but no PostgreSQL server passed SELECT 1.');
+  }
   console.warn(
     `[postgres] No reachable PostgreSQL on ${HOST_CANDIDATES.join(', ')}:${PORT} as "${USER}" — the real-database integration suite is SKIPPED. Start one (docker compose up -d postgres) or set POSTGRES_TEST_HOST/_PORT/_USER/_PASSWORD to run it.`,
   );

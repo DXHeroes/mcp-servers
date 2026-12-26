@@ -52,17 +52,21 @@ export function url(path: string) {
   return `${BASE}/accounts/${SLUG}/${path}`;
 }
 
-/** The shared `beforeEach` body: stub fetch, freeze time, build a fresh client. */
-export function createTestClient(): FakturoidClient {
+export function setupTransport() {
   vi.stubGlobal('fetch', mockFetch);
-  vi.useFakeTimers();
-  const client = new FakturoidClient(API_KEY);
+  vi.useFakeTimers({ now: Date.UTC(2024, 0, 1) });
   vi.clearAllMocks();
-  return client;
+}
+
+export function createTestClient(): FakturoidClient {
+  setupTransport();
+  return new FakturoidClient(API_KEY);
 }
 
 /** The shared `afterEach` body. */
 export function restoreGlobals() {
+  mockFetch.mockReset();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 }

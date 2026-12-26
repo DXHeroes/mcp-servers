@@ -69,7 +69,19 @@ test('generates OAuth service offers without a package-level API-key alias', asy
   }
 });
 
-test('the example deployment advertises both Gemini connectors with Gateway credential delivery', async () => {
+test('an empty deployment does not advertise any connectors', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'catalog-empty-'));
+  try {
+    const file = join(dir, 'empty.json');
+    await writeFile(file, '{}');
+    const { stdout } = await exec(process.execPath, ['scripts/catalog-manifest.mjs', file]);
+    assert.deepEqual(JSON.parse(stdout), { schemaVersion: 1, servers: [] });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('the example deployment advertises Gemini and Fio with Gateway credential delivery', async () => {
   const { stdout } = await exec(process.execPath, [
     'scripts/catalog-manifest.mjs',
     'fixtures/deployment-endpoints.example.json',
@@ -78,7 +90,34 @@ test('the example deployment advertises both Gemini connectors with Gateway cred
   const frozen = JSON.parse(
     await readFile(new URL('../fixtures/catalog.v1.json', import.meta.url), 'utf8'),
   ).servers;
-  for (const id of ['gemini-decisions', 'gemini-deep-research']) {
+  assert.deepEqual(generated, frozen);
+  assert.deepEqual(
+    generated.map(({ id }) => id),
+    [
+      'abra-flexi',
+      'byzdata',
+      'cnb',
+      'fakturoid',
+      'fio',
+      'gemini-decisions',
+      'gemini-deep-research',
+      'merk',
+      'postgres',
+      'toggl',
+      'vies',
+    ],
+  );
+  assert.deepEqual(generated.find(({ id }) => id === 'cnb')?.auth, {
+    type: 'none',
+    credentialModes: ['shared'],
+    defaultCredentialMode: 'shared',
+  });
+  assert.deepEqual(generated.find(({ id }) => id === 'vies')?.auth, {
+    type: 'none',
+    credentialModes: ['shared'],
+    defaultCredentialMode: 'shared',
+  });
+  for (const id of ['gemini-decisions', 'gemini-deep-research', 'fio']) {
     const offer = generated.find((server) => server.id === id);
     assert.ok(offer, `Missing catalog offer for ${id}`);
     assert.equal(offer.auth.type, 'api_key');

@@ -1,6 +1,11 @@
 # Contributing
 
 Use Bun 1.5.0 for installs and scripts. Node.js 22 runs the servers and Vitest.
+
+**Before running tests:** `bun run check` and `bun run test` can create and drop PostgreSQL
+databases on an automatically detected server. [Choose a disposable server or an unused
+loopback port](../connectors/postgres/README.md#integration-tests) first.
+
 From the repository root, run the same checks as pull-request CI:
 
 ```sh

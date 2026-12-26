@@ -8,13 +8,20 @@ export function withToolCallContext<T>(
   context: ToolCallContext,
   run: () => Promise<T>,
 ): Promise<T> {
-  return calls.run(context, run);
+  const parent = calls.getStore();
+  if (!parent) return calls.run(context, run);
+  const signal = combineSignals(parent.signal, context.signal);
+  return calls.run({ ...context, signal, safeFetch: context.safeFetch ?? parent.safeFetch }, run);
+}
+export function hostSafeFetch(): ToolCallContext['safeFetch'] {
+  return calls.getStore()?.safeFetch;
+}
+function combineSignals(signal: AbortSignal, other?: AbortSignal | null): AbortSignal {
+  return other && other !== signal ? AbortSignal.any([signal, other]) : signal;
 }
 export function callSignal(existing?: AbortSignal | null): AbortSignal | undefined {
   const signal = calls.getStore()?.signal;
-  return signal && existing
-    ? AbortSignal.any([signal, existing])
-    : (signal ?? existing ?? undefined);
+  return signal ? combineSignals(signal, existing) : (existing ?? undefined);
 }
 export function callDelay(ms: number): Promise<void> {
   return delay(ms, undefined, { signal: callSignal() });
@@ -43,13 +50,16 @@ export async function withToolCallDeadline<T>(
 ): Promise<T> {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('Invalid tool deadline');
   const controller = new AbortController();
+  const safeFetch = context?.safeFetch ?? hostSafeFetch();
   const expiresAt = Math.min(
     performance.now() + timeoutMs,
     deadlines.getStore()?.expiresAt ?? Infinity,
   );
-  const signal = AbortSignal.any(
-    [controller.signal, callSignal(), context?.signal].filter((s): s is AbortSignal => Boolean(s)),
-  );
+  const parent = callSignal();
+  const signals = [controller.signal];
+  if (parent) signals.push(parent);
+  if (context && context.signal !== parent) signals.push(context.signal);
+  const signal = signals.length === 1 ? controller.signal : AbortSignal.any(signals);
   const timer = setTimeout(
     () => controller.abort(deadlineError()),
     Math.max(0, expiresAt - performance.now()),
@@ -63,7 +73,7 @@ export async function withToolCallDeadline<T>(
   });
   try {
     return await deadlines.run({ expiresAt, controller }, () =>
-      withToolCallContext({ ...context, signal }, async () => {
+      calls.run({ ...context, signal, safeFetch }, async () => {
         const value = await Promise.race([
           Promise.resolve().then(() => {
             checkToolCallDeadline();

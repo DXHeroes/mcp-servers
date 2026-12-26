@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { callSignal, checkToolCallDeadline } from './call-context.js';
+import { callSignal, checkToolCallDeadline, hostSafeFetch } from './call-context.js';
 
 /**
  * Converts an IPv6 address to a 128-bit BigInt.
@@ -110,10 +110,15 @@ export interface SafeFetchOptions extends RequestInit {
  * harder to exploit.
  */
 export async function safeFetch(input: string | URL, init?: SafeFetchOptions): Promise<Response> {
-  const { maxRedirects = MAX_REDIRECTS, allowPrivate = false, ...fetchInit } = init ?? {};
-  const signal = callSignal(fetchInit.signal);
-  if (signal) fetchInit.signal = signal;
+  const signal = callSignal(init?.signal);
   signal?.throwIfAborted();
+  const host = hostSafeFetch();
+  if (host) {
+    checkToolCallDeadline();
+    return host(input, { ...init, signal });
+  }
+  const { maxRedirects = MAX_REDIRECTS, allowPrivate = false, ...fetchInit } = init ?? {};
+  if (signal) fetchInit.signal = signal;
   let url = typeof input === 'string' ? input : input.toString();
   let remaining = maxRedirects;
 

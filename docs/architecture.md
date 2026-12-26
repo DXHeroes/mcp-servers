@@ -26,6 +26,59 @@ MCP servers may be implemented in any language. The contract is standard MCP ove
 the gateway does not require the TypeScript SDK, Python SDK, Express, or this repository's kit. A
 plain REST service belongs behind the gateway's OpenAPI adapter.
 
+## Packaging for a standalone process or direct import
+
+After `bun install --frozen-lockfile --ignore-scripts` and `bun run build`, run from the workspace
+root. Use a fresh directory so both destinations start empty.
+
+```sh
+out=$(mktemp -d)
+node scripts/package-production.mjs "$out/server" @dxheroes/mcp-toggl
+node scripts/package-production.mjs --library "$out/lib" @dxheroes/mcp-toggl @dxheroes/mcp-postgres
+```
+
+Configure the MCP client to pass `MCP_UPSTREAM_CREDENTIAL` in the child process environment.
+The Toggl CLI reads the token from that variable and uses stdin and stdout for JSON-RPC.
+With `out` still set, the client launch command is:
+
+```sh
+node "$out/server/dist/cli.js" --stdio
+```
+
+The default includes the CLI, its `bin` mapping and runtime. `--library` accepts one or more
+connector workspaces and omits those CLI files and dependencies. Only the staged manifests change.
+Use the default mode for Google, Slack, Microsoft Teams and Outlook because their server code
+also imports `@dxheroes/mcp-runtime`. `--library` rejects the entire selection if any remaining
+`.js`, `.cjs` or `.mjs` file under a connector's `dist` contains that literal package name.
+Move the entire output together, preserving relative symlinks, licenses and notices.
+
+For direct import, check `inventory.json` for `mode: "library"` and select the package record by
+its exact root name. Resolve both `entry` and `kitEntry` against the inventory directory and verify
+their real paths stay inside it. Use `await import(pathToFileURL(path).href)` for each. The first
+exports `mcpPackage`; the second supplies that connector's `normalizeToolInputSchemas` and
+`withToolCallContext`. A separate kit instance loses call context, including Toggl cancellation.
+The host owns transport, credentials, permission enforcement and server shutdown.
+
+`bun run check` compares both relocated editions with `scripts/connector-contracts.json`.
+To inspect all seven connectors offline, run these commands from the workspace root:
+
+```sh
+review=$(mktemp -d)
+node scripts/package-production.mjs "$review/server" \
+  @dxheroes/mcp-abra-flexi @dxheroes/mcp-byzdata @dxheroes/mcp-fakturoid \
+  @dxheroes/mcp-gemini-deep-research @dxheroes/mcp-merk @dxheroes/mcp-postgres @dxheroes/mcp-toggl
+(cd "$review/server" && node --input-type=module) < scripts/inspect-connectors.mjs > "$review/contracts.json"
+node -e 'const data = require(process.argv[1])
+  require("node:fs").writeFileSync(process.argv[2], JSON.stringify(data, null, 2), { flag: "wx" })' \
+  "$review/contracts.json" "$review/definitions.json"
+echo "$review/definitions.json"
+```
+
+Open `definitions.json` and compare the metadata and tools with the independently reviewed connector
+definitions. Regenerating the fixture from the current build would silently accept regressions.
+Update only the digests for changes you have confirmed are intentional. Each SHA-256 covers one
+normalized tool serialized as compact JSON with recursively sorted object keys and unchanged array order.
+
 ## Trusted polyglot bundle: optional
 
 `ghcr.io/dxheroes/mcp-bundle` prepares reviewed TypeScript, Python, plain Express MCP and builtin

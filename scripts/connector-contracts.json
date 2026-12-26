@@ -1,0 +1,333 @@
+{
+  "abra-flexi": {
+    "metadata": {
+      "id": "abra-flexi",
+      "name": "Abra Flexi",
+      "description": "Invoices, contacts, products, and accounting via the Abra Flexi REST API.",
+      "version": "0.2.0",
+      "author": "DX Heroes",
+      "license": "MIT",
+      "requiresApiKey": true,
+      "credentialLabel": "Server URL and credentials",
+      "apiKeyHint": "Format: https://server/c/company|username:password (e.g., \"https://demo.flexibee.eu/c/demo|admin:admin\"). The URL must include /c/company-name.",
+      "apiKeyDefaults": {
+        "headerName": "Authorization",
+        "headerValueTemplate": "Basic {apiKey}"
+      },
+      "tags": ["erp", "abra", "flexibee", "czech", "accounting", "invoicing"],
+      "docsUrl": "https://podpora.flexibee.eu/en/collections/2592813-dokumentacia-rest-api"
+    },
+    "seed": {},
+    "tools": {
+      "flexi_create_contact": "7e62cf0c3e1c3c70c67f8aab888356f2bfe98bc000da80652c6cd3a508813fa2",
+      "flexi_create_internal_document": "0c8f508e15b5635cc3b44174e24baa047c96506e6f38bca85ed88c8d70fd28e1",
+      "flexi_create_issued_invoice": "fad81425f65a1037f28eef9a8aad0e95ba819207a33a35a6495f1a1f8c33d209",
+      "flexi_create_order_issued": "7bae1d9749693687e51da73890db1f90b3a1dfe34e7671bda1fd0122b8b87105",
+      "flexi_create_order_received": "e3a1ec69c1c813ddb4ba100760b54540195db21a7c5fcc5befac870c39b45b6b",
+      "flexi_create_product": "846eeb719a91f98fbf7f12f53aff9db985e8862ff1a5b908d6d120da05d6d1b1",
+      "flexi_create_received_invoice": "1f7979b22754f18aa5b708e418972ddbb13e8cf07f5c2f5b9f92626a8e34d605",
+      "flexi_create_record": "65348a03bf2252e54259556b97380b59c12e7b43b463717fe958ac18a1a3ad6a",
+      "flexi_delete_record": "38beb3f3a011760c7e164f69f7b518c0df8cfd3fe7e816a992920620e1072526",
+      "flexi_get_account_info": "e8fd1249f3aab26a3fc4b5e54760a3d672b180060fd91dd3d6c323922d6425b0",
+      "flexi_get_contact": "a7f077fb7ff06845abea9660678ffbb40fc72b5fbde221e49983703e2d031371",
+      "flexi_get_issued_invoice": "6164a6fec73b958b3944ee0585f3d9dbe107bb555b7ba4f39f4e3488f57e5ca9",
+      "flexi_get_received_invoice": "34d2fb8ab3b188014eabcabbd47eeb469d1066a0ef0300d88751a7a3462a08d5",
+      "flexi_get_record": "ed087814a6a265f1a5ba88b6b1c0f84437ec8684c97d7c8bab0ace6bbc4fb59a",
+      "flexi_list_bank_statements": "c6869e3264f8f178cbbac9311aac1f600e07ca9ff23792c5778f1e308b288851",
+      "flexi_list_cash_movements": "450cf18711e49d74c92a3af937dab13930aefaa540beb899002b1dbda9d325e0",
+      "flexi_list_contacts": "253e07d9f7beb2fc76a00ee322dd62cbd2ce5c4195f1eb8cf6dd8b1c4c2e9bd6",
+      "flexi_list_internal_documents": "3b858c6d75a164d0346e9f713fe40f96d9f1ed26ad6d93422c390c87fb003629",
+      "flexi_list_issued_invoices": "750f00559b38bf312ecbb84f17ec689b2a91afc9c8b1a64db025ddc0557bc5bc",
+      "flexi_list_orders_issued": "e3c105b3bba563baa07281d57c343ac7c45bdb3d27e0f84b5b751d911661cc5f",
+      "flexi_list_orders_received": "aa1acfc5e4346edab3a2360b0948b787ea2e42fccf1769a5d035e7875c046bd2",
+      "flexi_list_products": "cf5b7a76c76675bdddc15f4bfcac9feb759be47bd85038ce0bbd7dc68d2b3e87",
+      "flexi_list_received_invoices": "999d1d6a7eb06d4037724ac016a5381717ec31ef6474aef2373883383e08f0d6",
+      "flexi_list_records": "c4e5cf2484bae74fc48dbc38006b222ae9fc675d4f8727d4f3a0759e89324131",
+      "flexi_list_stock_movements": "e882b52c978a692d6d54e107ca30d26db2592aa8dc9e82dcbe3ab89da35e2589",
+      "flexi_update_contact": "2ff98494b7ed7aa784177744b320ba9a4096dba3792b985fd0bf93171fc30f3e",
+      "flexi_update_issued_invoice": "6cc030641d00aa67c99e2bcc2201c45f70662a79fa48c3bb49829baa1e63cf34",
+      "flexi_update_product": "1482a83d554bf593123f8ee55358ea5da8d91635bdced70f6ab6491153ccf220",
+      "flexi_update_received_invoice": "bdcfbf2619a43af6293ce6217bf51fae077babd47c2945bc25c3d7c4c9b25ba1",
+      "flexi_update_record": "cc793784470caa95b30e5a18749ec93dc208acc90ec10e9ef5c764e3c938fd1b"
+    },
+    "resources": [],
+    "prompts": []
+  },
+  "byzdata": {
+    "metadata": {
+      "id": "byzdata",
+      "name": "ByzData",
+      "description": "Czech business registry MCP — search companies, check health, insolvency, relations, documents from ARES, Justice.cz, and ISIR. 9 tools for comprehensive Czech company data analysis.",
+      "version": "0.1.2",
+      "author": "DX Heroes",
+      "license": "MIT",
+      "requiresApiKey": false,
+      "tags": ["czech", "business", "registry", "ares", "justice", "company", "insolvency"]
+    },
+    "seed": {
+      "defaultProfile": "default",
+      "defaultOrder": 20,
+      "defaultActive": true
+    },
+    "tools": {
+      "check_company_health": "b0d74155193bf328809b2a6476c4366e5917de2d983bc167e0ce31c4c35853c2",
+      "check_insolvency": "38dd5622a1219411253ecad931a3fb558df14e7be969444314de8001dd09c56d",
+      "find_related_companies": "0cba8c9c05c7388599cf1afe590ff809e1c9b9256754d0cde5e9885cc3b233b9",
+      "get_company": "eece554f461eacf308806269c9a2c80594589853879e859b88a7655fd3b8d6de",
+      "get_company_details": "43c4d7a426c0d909b28f8c48724974ebb20a32f6783696b28b83e919cc9a335f",
+      "get_company_documents": "d1b22a5e92098e7121634377cb536ca4e80d9c0293b77e437175dc4cbf88310b",
+      "get_company_extract": "14a813a7631a4ad61eab1d6cb88406f860fba30e61d3e06f88d52fa0c9652938",
+      "get_company_relations": "8ac4a238f7412b4b6b026cc02be5f5866a252fc2758785b9298716abbd543fba",
+      "search_company": "48b88afa3286765852904d8bd7d4dae69532513b8f66b105360f9ecb23b3b7ae"
+    },
+    "resources": [
+      {
+        "uri": "company://{ico}/overview",
+        "name": "company-overview",
+        "description": "Company overview — basic info, address, legal form, share capital"
+      },
+      {
+        "uri": "company://{ico}/relations",
+        "name": "company-relations",
+        "description": "Company relations — statutory bodies, shareholders"
+      },
+      {
+        "uri": "company://{ico}/documents",
+        "name": "company-documents",
+        "description": "Company documents — sbírka listin"
+      }
+    ],
+    "prompts": []
+  },
+  "fakturoid": {
+    "metadata": {
+      "id": "fakturoid",
+      "name": "Fakturoid",
+      "description": "Invoicing, contacts, expenses, and accounting via the Fakturoid API v3.",
+      "version": "0.1.1",
+      "author": "DX Heroes",
+      "license": "MIT",
+      "requiresApiKey": true,
+      "credentialLabel": "Client credentials",
+      "apiKeyHint": "Format: slug:client_id:client_secret. Get your OAuth Client Credentials at Settings > User Account (Nastavení > Uživatelský účet) in your Fakturoid account. The slug is your account URL (e.g., \"mycompany\" from mycompany.fakturoid.cz).",
+      "tags": ["invoicing", "fakturoid", "czech", "accounting", "expenses"],
+      "docsUrl": "https://www.fakturoid.cz/api/v3"
+    },
+    "seed": {},
+    "tools": {
+      "fakturoid_create_expense": "85b1defa669c231f970dc14bac42ca0bd532a84acb8d6a72d34945bdf1a1725a",
+      "fakturoid_create_expense_payment": "3c8abdf2ab7929803f7b34f68c2e987ed5d195d0174dab12f25186ce1da6e7d2",
+      "fakturoid_create_generator": "ea96c57a3f125c1412338c06810c0d9e283e47c7dcc6856b96af6120ec85888a",
+      "fakturoid_create_inventory_item": "a87fe887228f27a6311d0226f4ca61bd0386d372ba6a610864d97f18b48e30bc",
+      "fakturoid_create_inventory_move": "6dd6bffd7b7aa365d672a442ab4600036ab65d78408b7b85ae0206ee4826411e",
+      "fakturoid_create_invoice": "898d17801a7ca61bcad0e6594250d8daef41e3315014424be2313a3b364286dd",
+      "fakturoid_create_payment": "4d8ffde42bdd5dc71c93ea274c68ff7f0b0792d24f026b77ffcefcc5208696d9",
+      "fakturoid_create_subject": "c045bda836c8ef2c5a753108ab3c48a2bcf538c5e6e7d900092d596cee6841a2",
+      "fakturoid_delete_expense": "48c4bc8f7e3b7ec9459c4c9f3f987d1f87499334c8fa33d188dd36bfdfd13db7",
+      "fakturoid_delete_expense_payment": "a17bd10751142cc36e8d7eba1956bc4de9f8ec4e363145e3dcc90d9d41c17cde",
+      "fakturoid_delete_invoice": "a6ef640d16d3c9bba80fbd6b659052365cfb314f04ef55764d301995768423f6",
+      "fakturoid_delete_payment": "a09f6517f59127ea1ab3e5c2fc516c55a7ed29fd54fcd52527705b22c0185277",
+      "fakturoid_delete_subject": "8ad0042dd7498c9cc249bcd77404bd65f6dddf5b5aecaeb901bb09291f2442c7",
+      "fakturoid_expense_action": "d6342ad65113a9110bb80a5a0f183009abd83e2f34e10cc9e0cc8d6e190cceb2",
+      "fakturoid_get_account": "7afacaca3647d7a7218aea2f91ea74f4ac6b4a416295f00201fe323b31b93e4d",
+      "fakturoid_get_expense": "9ed5b229da7c18746a524f4a13512efe7d2e8702e8d441d2d5687c6b7c7b3ba7",
+      "fakturoid_get_generator": "9fa2622caf07a874b0fd992e40536a344871ebda7a7432a3eb6afb6c6f1b4dec",
+      "fakturoid_get_inventory_item": "b245428358a20e40da33d9b0d4d3f2f5729d1c40327dbd56d6c8b1bd99fb18e1",
+      "fakturoid_get_invoice": "8a67a7721eb30c99b00e2077a2fedba48d8dcd9b2c48ea60e4e43ce07f6301b9",
+      "fakturoid_get_recurring_generator": "ecb26567a45535bdbaf9e7cd001bc820ec41b37101e8197bfcdc45af0bffda27",
+      "fakturoid_get_subject": "ddafe2e0f1a74f523831d745f37b8cfac8c7f3092dea6e5fdde3ddbd9845caff",
+      "fakturoid_invoice_action": "43dcee6f6b97132b7395802bfa055639ec95f18dbdac6f0af93d072a0f01c49f",
+      "fakturoid_list_bank_accounts": "56f1591b49fefa0b7641a0008afb24b6bbf455f75db63d8cc87ed36fb03d7222",
+      "fakturoid_list_events": "d9b7d126db6ece1993eec0a2943e4293d802f12965314c4f019d4bd977e38615",
+      "fakturoid_list_expenses": "c071d8884f664b48e50a092f3feb48b4aa3b5b325443f8dcaa510d14240cc5eb",
+      "fakturoid_list_generators": "475577723aca647b7f8aea02d4506fed1f4027b3a8b8fc15b97a7b4e9a1e4819",
+      "fakturoid_list_inventory_items": "d2e0d47c5ce7d96f221f4baa671a0ccea166c3578818c7e23eaa1643044d6e66",
+      "fakturoid_list_inventory_moves": "ba63327eeb16982e041ee8345b04a547dc272abece246cbf6670dbbd29084cf1",
+      "fakturoid_list_invoices": "eca0ee3eadcc7ddc03ff898fa361f946b6570862f76a34381e9ffb7ce1a2116d",
+      "fakturoid_list_number_formats": "af708f9bbff72aa643ece188fe3ae97445e5bb05cf5954e1dd78d73c9ecc1280",
+      "fakturoid_list_recurring_generators": "39bc01c26890638beab41d3be274cce7828cf263079fc94c2f58b0704d05b64b",
+      "fakturoid_list_subjects": "251d752cea1d21eeed6876bea37d0dd500f7db44c222628069519c6f2d87d612",
+      "fakturoid_list_tags": "a3807c1d72446606a343d2f8502458757ba906b37880eba759a529c8e9cda648",
+      "fakturoid_list_todos": "473ce8a201f343426acb37890077304083254bf20edeed6c344534eb9892c241",
+      "fakturoid_list_users": "76c66eaa30e6b44fe8d579c84224fa84de7c71edc2be39cc01826e9c75b8f5bc",
+      "fakturoid_search_expenses": "995e56da2bfebcc26bb70c1888cb2dee2b3949ca89a041e8a3301c54c526b9ad",
+      "fakturoid_search_inventory_items": "80d425cc1dba0a5965037e97754ed14d466d7901ba1c52a6a0fe6ad400f54f79",
+      "fakturoid_search_invoices": "bd8bf3f1bc0d8cf20c617167f5a2dfea222178ea3d56b709de3b17bd04b20f1a",
+      "fakturoid_search_subjects": "f480be7e8e2e1f2aeb5cccb1a64f691bf0a8f87ebf97603dc9506a90263252c6",
+      "fakturoid_send_invoice_message": "8f3e45f02c207c297d32517ec6ae90439f33efa65bf6f0f63f760327ed5b23bd",
+      "fakturoid_toggle_todo": "3d3b7bd8096dbfed12345bbb0d7be0e60cfc7c5d87cb4c6b6f694b19a45fb42e",
+      "fakturoid_update_expense": "62c5ee30ecf5144fb6ffe084fc02c1c1a2c40affd72bb9e0458d273f4e2c9aa6",
+      "fakturoid_update_inventory_item": "d430f091eed19f91191712fae623bbd52fbee35dbdd476f0f38999339f6ae401",
+      "fakturoid_update_invoice": "0814ff367004db841194329dabc0ada8b4f10b7374dccd928a193fca73d650ae",
+      "fakturoid_update_subject": "b57545df3e8f1cb02dbbfce797f12ffcb45932b33f3e8c550ae1b432bc5170b1"
+    },
+    "resources": [],
+    "prompts": []
+  },
+  "gemini-deep-research": {
+    "metadata": {
+      "id": "gemini-deep-research",
+      "name": "Gemini Deep Research",
+      "description": "Conducts comprehensive AI-powered research using Google's Deep Research Agent. Autonomously searches the web, reads multiple sources, and synthesizes findings into detailed, cited reports. Tasks take 5-20 minutes. Google estimates $1-3 for a typical task.",
+      "version": "0.1.5",
+      "author": "DX Heroes",
+      "license": "MIT",
+      "requiresApiKey": true,
+      "apiKeyHint": "Get your API key at https://aistudio.google.com/apikey",
+      "apiKeyDefaults": {
+        "headerName": "x-goog-api-key",
+        "headerValueTemplate": "{apiKey}"
+      },
+      "tags": ["ai", "research", "google", "gemini", "deep-research", "web-search", "analysis"],
+      "docsUrl": "https://ai.google.dev/gemini-api/docs/deep-research"
+    },
+    "seed": {},
+    "tools": {
+      "deep_research": "89ee2d5eb2e1ac7b99fb8bb31fe98e9f90712bd842ccc2fd1eab103868ce845b",
+      "deep_research_followup": "82d77753a812a071d12791111f67a48db892d9bd48d8ec215a75a2ccb57adb4a"
+    },
+    "resources": [],
+    "prompts": []
+  },
+  "merk": {
+    "metadata": {
+      "id": "merk",
+      "name": "Merk",
+      "description": "Czech and Slovak company data — financials, relations, employees, fleet, and more.",
+      "version": "0.1.1",
+      "author": "DX Heroes",
+      "license": "MIT",
+      "requiresApiKey": true,
+      "apiKeyHint": "Get your API key at https://www.merk.cz/api/about/",
+      "apiKeyDefaults": {
+        "headerName": "Authorization",
+        "headerValueTemplate": "Token {apiKey}"
+      },
+      "tags": ["company-data", "czech", "slovak", "financial", "business-intelligence"],
+      "docsUrl": "https://api.merk.cz/docs/"
+    },
+    "seed": {},
+    "tools": {
+      "merk_company_batch": "b1542c7a3e7abf756d83caa6b04a56f202fef0a7987e03663ba27585b209decb",
+      "merk_company_business_premises": "bcab50d882d9489421fe4ad8b0827bfe13ecc604304647db76273529084d6185",
+      "merk_company_employees": "9e4942f17f2cd7dd340e756d67f75803fe9bb19977eb391278269e31b7b3b730",
+      "merk_company_events": "5bac3767bf2ecb4fa07ac19b05f70e4f04e4e015bd191b05515febe740baf383",
+      "merk_company_fleet": "0b413d56396eafbeaf7d9350047abe3f5e7dc18c67ecc1dc2958a7928f2ed3c7",
+      "merk_company_fleet_stats": "fc22c6a0b392da65396a37123b6a0165180618a3d7a6443b3d4d697570ab9d88",
+      "merk_company_gov_contracts": "69b0444d4d6e0522a3a9928150bbfa93a2cd374422ebe6299576349a2ee29ef6",
+      "merk_company_job_ads": "995530017250026fcf9c49e2ff8b5ee7edb122ee63babfd6384e62e191584812",
+      "merk_company_licenses": "1e0f0aacdb8bf1131837f952cbfe24a12a0e2308fa2bfcfa2b83bb096797e33a",
+      "merk_company_lookup": "023390de4fede63d9b15606af8612071b6eeef4e17784b1d38e3b0f1ecaf6e13",
+      "merk_company_suggest": "48b51c045493c35966850a49481c5d0b0eee1a78fbe4efb6a8f8cd6c426f6940",
+      "merk_enums": "4132e25b50f6362cde2c40912c9bf7acc39f7da5198588e5cf8dbe2e936c4a98",
+      "merk_financial_indicators": "4d33f43b13654ee3d24d12e34b6efda385b7c242b7cdd4809e91e79629f402f6",
+      "merk_financial_statements": "23db8c3837f01a89cea814de71935ca18053ea35049f1f5b4d1eeb3216c8e7eb",
+      "merk_new_companies": "59ea3acc8035b42e2fa5f5cc98f526b039d5ccca9f75d3015a51eca823604425",
+      "merk_relations_company": "8a7e625b0286af27cd627cbd62f70e4012222157b336b170e68986cc6f6ca300",
+      "merk_relations_person": "d6d9b0bf4b5ec41534a060d4d5b6127c71b55095e9a9b7faccf8572c379c48f7",
+      "merk_relations_search_person": "30fe8aac898ce3aa52a73e5310d6fa96ddf7d0eb2d6150c5bd2c8fbfc8e83be0",
+      "merk_relations_shortest_path": "1f0c038d4796cb4ddd700cf9c16b12b90975293879a44b93c62f63bd7e30f510",
+      "merk_search_companies": "a0934ddb0f13151be5b9956abfe673764e708cb6f062d2b478fa829b894cd3c0",
+      "merk_subscription_info": "98b55c222364bcfb0f14770c3ea29d735cdd0aaffd3fcebb8dca2f89cc72dddf",
+      "merk_updated_companies": "000a8d7e48f82f1fb5a77a017dd054427e6ea74a9da54ad93e6d6408814cb525",
+      "merk_vokativ": "809ed2ee6f29351fc67db20d2abe161845268a082f77ea4edb48ba3b13d83278"
+    },
+    "resources": [],
+    "prompts": []
+  },
+  "postgres": {
+    "metadata": {
+      "id": "postgres",
+      "name": "PostgreSQL",
+      "description": "Run SQL against a PostgreSQL database. A read-only tool that PostgreSQL itself refuses to let write, and a destructive one for changes; the connection details stay in the connector host and never reach the model.",
+      "version": "0.1.1",
+      "author": "DX Heroes",
+      "license": "MIT",
+      "requiresApiKey": true,
+      "credentialLabel": "Connection string",
+      "apiKeyHint": "Two accepted forms. (1) URL: postgresql://user:password@host:5432/dbname?sslmode=require (postgres:// works too). (2) Keyword form, fields separated by spaces or semicolons: host=db.example.com port=5432 dbname=mydb user=myuser password=secret sslmode=require. Required: host, dbname, user. Defaults: port=5432 and sslmode=prefer. What prefer does, exactly: it attempts an encrypted connection and drops to an unencrypted one only if the server itself reports that it has no TLS support — but it verifies no certificate, so it is not protection against someone who can intercept the connection (they can force the unencrypted fallback). Use sslmode=require to refuse an unencrypted connection, and verify-full to also verify the certificate the server presents. Accepted sslmode: disable, allow, prefer, require, verify-ca, verify-full (allow behaves like prefer here; it tries TLS first). For a database whose certificate comes from a private or internal CA, add sslrootcert=<PEM certificate(s), base64url-encoded> (a bundle of several concatenated certificates is fine) and sslmode=verify-full; without it, verify-ca/verify-full trust only the system CA store. Note: the database host is part of this credential, so with per-user credentials each user chooses their own database server.",
+      "tags": ["database", "postgres", "postgresql", "sql"],
+      "docsUrl": "https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING"
+    },
+    "defaultToolPermissions": {
+      "destructive": "BLOCKED"
+    },
+    "seed": {},
+    "tools": {
+      "postgres_execute_sql": "18a45682b62690f00a55fbe15c82d55193516460bd36667a200ff309d60dd478",
+      "postgres_query": "330b9a3a5f9db8a74b5c359e7b9e392a2c7a7eef271e548fb54c83af638875fc"
+    },
+    "resources": [],
+    "prompts": []
+  },
+  "toggl": {
+    "metadata": {
+      "id": "toggl",
+      "name": "Toggl Track",
+      "description": "Time tracking via the Toggl Track API: start and stop timers, log and correct time entries, manage projects, tasks, clients and tags, and run summary, detailed and weekly reports. Tasks and client archiving require a paid Toggl plan; deletions are permanent, so the delete tools are annotated as destructive for per-profile approval.",
+      "version": "0.1.2",
+      "author": "DX Heroes",
+      "license": "MIT",
+      "requiresApiKey": true,
+      "apiKeyHint": "Get your API token at https://track.toggl.com/profile (scroll to \"API Token\")",
+      "apiKeyDefaults": {
+        "headerName": "Authorization",
+        "headerValueTemplate": "Basic {apiKey}"
+      },
+      "tags": [
+        "time-tracking",
+        "toggl",
+        "reports",
+        "productivity",
+        "projects",
+        "tasks",
+        "clients",
+        "tags",
+        "timesheets"
+      ],
+      "docsUrl": "https://engineering.toggl.com/docs/api/"
+    },
+    "seed": {},
+    "tools": {
+      "toggl_add_project_user": "16fd4ffb10a27ea704d172719ea3a0276617dfd0a9f09cf9857dc79b3d3689b2",
+      "toggl_archive_client": "5f2b0b9311fb6fb10e2b63ba501d991548dbab9fa1dbbbf17d6a942ed8ef2f1e",
+      "toggl_create_client": "a60223c444fb116187770912b91c05a94b2adbd87090d68c8209f932b3c6e80e",
+      "toggl_create_project": "dbe00f159387cc8760e3118b462999f910704517ab9da377ed27a73e7c118ae8",
+      "toggl_create_tag": "89b1af57978e3edf03d64d9143ed4296ffd89895a730ad22621393dc9598f494",
+      "toggl_create_task": "fb685515214b856a4e603d470bdbaba5d7347e8e3eecc10b28662bf78edeefa1",
+      "toggl_create_time_entry": "1d56aa787952ceb6ac03bfb96f79d85f6d136cdb33f211ebd9e9889982e052c1",
+      "toggl_delete_client": "e8fd62dc85436cef141ed9f841ed600e01ecd5296b24bef2d796a1668ea1cdc2",
+      "toggl_delete_project": "6e13039547c2d6d1d13e0073e0aef4043e33860e5a2dd6102016ef1839a3b3f7",
+      "toggl_delete_tag": "5c03898fab1b0526ca75a87529e6180d810c77ac8d0ef65b5e2f831e1403a3c9",
+      "toggl_delete_task": "558244161e1b7146efd924d19ffe11dfa8c45cf7592ca6fcf1c0ab0a18d3958f",
+      "toggl_delete_time_entry": "c0487f2c26d929607c75782604b33e25d3dd6393fe477bf29b473a1357fe698a",
+      "toggl_get_client": "e04a6903afda58eb08a6d8cd23fbddaaab6a338580ddd3f942f9ee8020a24fc6",
+      "toggl_get_current_time_entry": "1ae81cff1f896516244072b10935cfe9d0f904d41bd1aabf0375ca96006f32cc",
+      "toggl_get_project": "c0764a1e3d54c14478aac6080a62ae3fd953581db4be91b3c057bb63f1f81d15",
+      "toggl_get_task": "dbf7f122fb478df8fb3686b23a5c8dbebc65d7bf0ff4aff3fac4528e6e78121e",
+      "toggl_get_workspace": "0e71fa6613b0590e0ad8ab702e3e2b42750d3c37a9ebafc11484653d724e4707",
+      "toggl_list_clients": "e90581fdd6d5c712ab40ed0893ce31fd11fa1ec4bfa7202e1d93f367e8aa9117",
+      "toggl_list_project_users": "c4a71fb2c45075021c573baee4b7d27453144f11428e01a28e1986ebbd3f3d11",
+      "toggl_list_projects": "6bbb06bab5c35325f5f6b6e697146b26e6c7808f05f3d3fb445007ed3a5672fb",
+      "toggl_list_tags": "cd83e6272a49738e4b95245c9d9c0b6ed58a18dc9380179b665f21c823ecc916",
+      "toggl_list_tasks": "d0aa1c95726c1d6e15764b33fdea2e42e3b22f63ae1f7b6821c4f05d7fc7b49c",
+      "toggl_list_time_entries": "3f02b29f991840c25339aeecc8740d6bf40916300b6a145d233b409ba3933fef",
+      "toggl_list_workspace_users": "92e3e3f0da5d3fe9a1d539d7f2eec673c7ac8c733fab36502f77fa64f85e26e3",
+      "toggl_list_workspaces": "7b10ffb2f9b5feb39a9e582f6ef1e86f2ea6f1e156e38b33a95710598d93bd7a",
+      "toggl_me": "21da9b2a6d12ad0ca53aeb4141665764c2c7b48252b0f8d7b6587097e4b4a1ef",
+      "toggl_report_detailed": "6bd2e2dfa4417cf502b8cf76ac009750f0416dbf52e4ce59d296cffe3c2c0e72",
+      "toggl_report_project_summary": "3d7aa63de5bad4fadad7becb951202333353d1538e4e915059029566b01706fe",
+      "toggl_report_summary": "a8c67fe9e3ea5d64e079822a3554ff29ef08239694bde0a5c798c6868aae54e9",
+      "toggl_report_weekly": "aaa64f36a78298f0dd9c95557e3519db9243bd3bad664a4e071e03cd52710dbe",
+      "toggl_restore_client": "4c43e36488fb92ff1bf17ae8bbd7484fa9ab5d4a98f65a1d577dc36140841a77",
+      "toggl_stop_time_entry": "2c82016b365848cfeaede71f67059d6d8a73cd7ce4460ce77e5585c8f5853e27",
+      "toggl_update_client": "7af9a3037eff0f0c5f301b9dc2da610f2d6db2744036533b302d99e083031616",
+      "toggl_update_project": "131ea050cdb94e0537b237afffb8176fb7dfa47e083f734cc2e57689a98394db",
+      "toggl_update_tag": "1c1a8c210bc69816f4da50bc1226064afec58b0b4bab9a1b35ecd30e97d3c45b",
+      "toggl_update_task": "233d612ecd1ef2592823a4c71668804204e348ccc890316b501ead8abb33b519",
+      "toggl_update_time_entry": "1a37ba3cd987a5c755731a6d2f662ef898ef9b83018a7d50760aa359375dfab8"
+    },
+    "resources": [],
+    "prompts": []
+  }
+}

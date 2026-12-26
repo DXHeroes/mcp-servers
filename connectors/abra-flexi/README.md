@@ -39,13 +39,18 @@ number), `varSym` (variable symbol) and, for received invoices, `cisDosle` (supp
 invoice number). Projection also applies when Flexi includes descriptions or line items.
 Missing optional fields remain absent. Malformed rows fail the call.
 
+When creating or updating a received invoice, send the order reference in `cisObj` and the
+supplier's invoice number in `cisDosle`. Check older mappings that used `cisObj` for both:
+the connector preserves each value as submitted and never moves it between fields.
+
 Run `bun run build` and `bun run --filter @dxheroes/mcp-abra-flexi test` from the workspace root for
 the local stdio/HTTP fixture. For read-only provider verification, inject the scoped URL and
 `MCP_UPSTREAM_CREDENTIAL` into the environment. Set `FLEXI_ISSUED_SAMPLE_ID`,
 `FLEXI_RECEIVED_SAMPLE_ID` to known synthetic IDs and `FLEXI_MISSING_ID` to an unused
 numeric ID. Run `node connectors/abra-flexi/scripts/verify-reader.mjs` from the root.
 The script reports skipped sample checks and compares API and MCP responses in memory.
-A Gateway built-in connector is a separate implementation and requires separate acceptance.
+Gateway releases that pin this repository use the connector library at that revision.
+Check the host's pin and verify the built-in invoice reader separately in that Gateway release.
 
 In the full profile, invoice creates accept an optional stable external `id` in
 `ext:system:key` format. Supply the same ID on retry and read back the invoice before
