@@ -278,7 +278,15 @@ def connector(id, image, port, paths, oauth, p):
                 )
             )
         except Exception:
-            print(docker("logs", "--tail", "10", server), flush=True)
+            try:
+                subprocess.run(
+                    ["docker", "logs", "--tail", "10", server],
+                    stderr=subprocess.STDOUT,
+                    timeout=30,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as error:
+                print(f"Could not read server logs: {error}", flush=True)
             raise
         if id == "toggl":
             # Reuse the same image and endpoint without the synthetic trust root.
