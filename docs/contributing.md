@@ -1,8 +1,22 @@
 # Contributing
 
-Use Node.js 22 and pnpm 10.32.0. Install with `pnpm install --frozen-lockfile` and run `pnpm check`
-before submitting a change. The gate verifies independent package versions, the frozen catalog
-contract, release assets, the independent CRM fixture, Biome, strict TypeScript, tests and builds.
+Use Bun 1.5.0 for installs and scripts. Node.js 22 runs the servers and Vitest.
+From the repository root, run the same checks as pull-request CI:
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun run check
+bun run check:images
+```
+
+`bun run check` verifies package versions, the catalog contract, release assets and a standalone
+CRM copy. It also runs Biome, strict TypeScript checks, builds and tests. For workspace tests
+alone, use `bun run test`. To test one package, run `bun run build` first, then
+`bun run --filter @dxheroes/mcp-google test` with the package name from its `package.json`.
+
+The [image checks](runtime.md#containers-and-validation) require Docker Buildx, Python 3 and
+OpenSSL. When adding a route or changing tools, update `fixtures/image-tools.json`.
+After editing `skills/`, run `bun run plugin:sync` and verify the copies with `bun run plugin:check`.
 
 Connector changes must preserve the public MCP surface unless the change intentionally versions the
 contract. Document credential format, provider permissions, every tool/resource, destructive

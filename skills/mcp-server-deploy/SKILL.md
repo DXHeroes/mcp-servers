@@ -17,7 +17,8 @@ license, and catalog entry. Do not execute code from an unreviewed repository. N
 registry, upstream, service, or catalog credentials in source, image layers, build arguments, URLs,
 logs, or catalog metadata.
 
-Use the public validation kit at an administrator-approved immutable commit:
+Use Bun 1.5.0 and Node.js 22 for the public validation kit.
+Check out the immutable commit approved by the administrator:
 
 ```sh
 test "${MCP_SERVERS_COMMIT:?set an approved 40-character public release commit}" != ""
@@ -26,8 +27,8 @@ test "${#MCP_SERVERS_COMMIT}" -eq 40
 git clone --filter=blob:none --no-checkout https://github.com/dxheroes/mcp-servers.git mcp-servers-kit
 git -C mcp-servers-kit checkout --detach "$MCP_SERVERS_COMMIT"
 test "$(git -C mcp-servers-kit rev-parse HEAD)" = "$MCP_SERVERS_COMMIT"
-corepack pnpm --dir mcp-servers-kit install --frozen-lockfile
-corepack pnpm --dir mcp-servers-kit build
+bun install --cwd mcp-servers-kit --frozen-lockfile --ignore-scripts
+bun run --cwd mcp-servers-kit build
 node mcp-servers-kit/scripts/validate-external-server.mjs "$SERVER_REPOSITORY" "$CATALOG_ENTRY"
 ```
 

@@ -2,6 +2,8 @@
   "name": "mcp-crm-template",
   "version": "0.1.1",
   "private": true,
+  "packageManager": "bun@1.5.0",
+  "trustedDependencies": [],
   "description": "Independent TypeScript CRM MCP server template",
   "type": "module",
   "license": "MIT",

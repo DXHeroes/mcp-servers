@@ -12,7 +12,7 @@ and secret boundary and the child fits the implemented native HTTP or limited st
 
 ## Obtain the contract and validator
 
-The skill is portable and assumes no monorepo sibling. Obtain an approved immutable public release
+Use Bun 1.5.0 and Node.js 22 for the kit. Obtain an approved immutable public release
 checkout and verify it before using any resource:
 
 ```sh
@@ -23,8 +23,8 @@ git clone --filter=blob:none --no-checkout https://github.com/dxheroes/mcp-serve
 git -C mcp-servers-kit checkout --detach "$MCP_SERVERS_COMMIT"
 test "$(git -C mcp-servers-kit rev-parse HEAD)" = "$MCP_SERVERS_COMMIT"
 export MCP_SERVERS_KIT="$PWD/mcp-servers-kit"
-corepack pnpm --dir "$MCP_SERVERS_KIT" install --frozen-lockfile
-corepack pnpm --dir "$MCP_SERVERS_KIT" build
+bun install --cwd "$MCP_SERVERS_KIT" --frozen-lockfile --ignore-scripts
+bun run --cwd "$MCP_SERVERS_KIT" build
 ```
 
 Then use:
@@ -59,6 +59,8 @@ the fixed internal Host/Origin, and uses a separately provisioned child bearer. 
 Authorization endpoints deploy separately. Stdio supports only tools/resources/prompts with a fresh
 process per operation; persistent sessions/tasks/backchannels require native HTTP.
 
+For an external Node.js project, keep exactly one lockfile: `bun.lock` for Bun or
+`package-lock.json` for npm. If `package.json` declares `packageManager`, it must match.
 Validate from the existing server repository:
 
 ```sh

@@ -39,7 +39,7 @@ number), `varSym` (variable symbol) and, for received invoices, `cisDosle` (supp
 invoice number). Projection also applies when Flexi includes descriptions or line items.
 Missing optional fields remain absent. Malformed rows fail the call.
 
-Run `pnpm build && pnpm --filter @dxheroes/mcp-abra-flexi test` from the workspace root for
+Run `bun run build` and `bun run --filter @dxheroes/mcp-abra-flexi test` from the workspace root for
 the local stdio/HTTP fixture. For read-only provider verification, inject the scoped URL and
 `MCP_UPSTREAM_CREDENTIAL` into the environment. Set `FLEXI_ISSUED_SAMPLE_ID`,
 `FLEXI_RECEIVED_SAMPLE_ID` to known synthetic IDs and `FLEXI_MISSING_ID` to an unused

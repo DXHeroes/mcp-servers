@@ -53,13 +53,17 @@ provider admission or authorize public commercial use of the internal Slack pilo
 
 ## Local quickstart
 
-Use Node.js 22 and pnpm 10:
+Use Bun 1.5.0 to install dependencies and run scripts. Node.js 22 runs the servers and Vitest.
+From the repository root:
 
 ```sh
-corepack enable
-pnpm install --frozen-lockfile
-pnpm check
+bun install --frozen-lockfile --ignore-scripts
+bun run check
 ```
+
+For workspace tests alone, run `bun run test`. To build and test every image, run
+`bun run check:images` with Docker Buildx, Python 3 and OpenSSL.
+See [container checks](docs/runtime.md#containers-and-validation) for coverage and prerequisites.
 
 Build and run ByzData, which needs no upstream credential. Transport authentication is still
 mandatory:
@@ -87,7 +91,7 @@ endpoints from separate containers and from a bundle.
 
 ```sh
 export MCP_CATALOG_TOKEN="$(openssl rand -hex 24)"
-pnpm build
+bun run build
 node scripts/catalog-manifest.mjs fixtures/deployment-endpoints.example.json > catalog.json
 docker build -f Dockerfile.catalog -t mcp-catalog:local .
 docker run --rm --read-only --user 12345:12345 --cap-drop ALL \
@@ -116,7 +120,7 @@ A per-user offer can point to the same endpoint under a different stable ID and 
 ## Add an independently authored server
 
 Copy [templates/typescript-crm](templates/typescript-crm) into a new, unrelated repository. It has
-its own npm lockfile, Dockerfile, tests, release workflow, digest-pinned deployment example and
+its own `bun.lock`, Dockerfile, tests, release workflow, digest-pinned deployment example and
 catalog entry. It uses only published official MCP packages. The example proves a client-owned
 repository can build without this monorepo or a private package.
 

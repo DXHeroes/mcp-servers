@@ -1,9 +1,10 @@
 # Runtime interfaces
 
-Build with `pnpm install --frozen-lockfile && pnpm build`. Every connector package exports its
+From the root, run `bun install --frozen-lockfile --ignore-scripts` and `bun run build`
+with Bun 1.5.0. Use Node.js 22 to run the compiled code. Every connector package exports its
 existing authoring interface and a `mcp-<id>` executable. From this workspace, run
 `node connectors/toggl/dist/cli.js --http` or `--stdio` (replace `toggl` with a connector ID).
-The official MCP SDK 2.0.0 supports modern `2026-07-28` and legacy `2025-11-25` clients.
+The runtime supports MCP clients using `2026-07-28` and `2025-11-25`.
 
 HTTP serves `/mcp` using stateless requests, with one connector instance per request. Health is
 `GET /health`. Diagnostics use stderr; stdout in stdio mode contains only JSON-RPC.
@@ -79,13 +80,21 @@ and run with `--read-only --cap-drop ALL --security-opt no-new-privileges`. Over
 command with `--stdio` for local clients. TLS termination belongs to the deployment ingress.
 Never expose a connector bearer token over an untrusted plaintext network.
 
-`pnpm check` includes actual SDK HTTP/stdio tests. `python3 scripts/test-containers.py` builds and
-runs the eight legacy fixture images, tests both protocol eras, performs real Toggl HTTPS fixture and PostgreSQL
-calls, tests arbitrary UID/read-only operation, and removes only its own containers/network.
-Set `POSTGRES_TEST_PASSWORD` and optionally `POSTGRES_TEST_PORT`/`POSTGRES_TEST_USER` for an isolated
-test PostgreSQL listener reachable from Docker through `host.docker.internal`. Optional
-`MCP_CONTAINER_RECEIPT` saves a secret-free image/test receipt. Test TLS certificates are generated
-temporarily and never installed in the images. No release or registry publication occurs here.
+`bun run check` includes SDK tests over HTTP and stdio. For the separate CI image suite,
+start Docker with Buildx and run `bun run check:images` from the root. You also need Python 3
+and OpenSSL. The suite creates its own PostgreSQL database and local HTTPS service for Toggl.
+It uses synthetic credentials and needs no provider accounts or host database.
+
+The suite builds and starts each connector image. SDK clients check every HTTP route with
+`2025-11-25` and `2026-07-28`, including each OAuth service. Connectors without OAuth also
+run over stdio. Missing images or routes, empty tool lists and tool names that differ from
+`fixtures/image-tools.json` fail the check.
+
+The suite runs `SELECT 42`, calls `toggl_me` and checks that Toggl rejects an untrusted
+certificate. It also tests catalog manifest reload and recovery, the [bundle](bundle.md)
+and the CRM image with a file secret. Set `MCP_CONTAINER_RECEIPT` to a file path to save
+connector image IDs and results. The suite cleans up its temporary resources on success
+or failure and publishes no images.
 
 The optional [trusted polyglot bundle](bundle.md) supervises prepared Node/Python
 MCP projects and builtin CLIs behind the same discovery contract. Separate

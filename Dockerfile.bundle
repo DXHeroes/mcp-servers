@@ -1,11 +1,14 @@
+FROM oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS bun
 FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS build
 RUN apk add --no-cache --upgrade python3=3.14.11-r0 py3-pip=26.1.2-r1 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 zlib=1.4-r0
 WORKDIR /source
-RUN corepack enable && corepack prepare pnpm@10.32.0 --activate
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm build \
- && pnpm --filter @dxheroes/mcp-bundle deploy --legacy --prod /app \
- && for id in abra-flexi byzdata fakturoid gemini-deep-research merk postgres toggl; do pnpm --filter "@dxheroes/mcp-$id" deploy --legacy --prod "/opt/connectors/$id"; done
+RUN bun install --frozen-lockfile --ignore-scripts && bun run build
+RUN set -e; node scripts/package-production.mjs /app @dxheroes/mcp-bundle; \
+    for id in abra-flexi byzdata fakturoid gemini-deep-research merk postgres toggl; do \
+      node scripts/package-production.mjs "/opt/connectors/$id" "@dxheroes/mcp-$id"; \
+    done
 RUN python3 -m venv --without-pip /opt/venvs/python-fixture \
  && python3 -m pip --python /opt/venvs/python-fixture/bin/python install --only-binary=:all: --require-hashes --no-cache-dir -r /app/fixtures/requirements.lock
 

@@ -2,8 +2,12 @@
 
 Every connector and deployable support package has its own version. Connector package metadata and
 its catalog fixture must match that connector's package version; the CRM template's package and
-catalog entry match each other. `pnpm check:versions` enforces those local contracts without tying
+catalog entry match each other. `bun run check:versions` enforces those local contracts without tying
 them to the repository or plugin version.
+
+Use Bun 1.5.0 and Node.js 22. Release validation runs `bun install --frozen-lockfile --ignore-scripts`
+and `bun run check`. Before tagging, confirm that pull-request CI also passed
+[`bun run check:images`](runtime.md#containers-and-validation).
 
 After review, create `<component>-v<package-version>`, for example `postgres-v0.1.2` or
 `catalog-v0.1.3`. The workflow rejects a tag that does not match the selected package and publishes

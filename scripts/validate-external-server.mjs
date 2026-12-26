@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { missingRecursiveIgnores } from './docker-context-policy.mjs';
 
@@ -25,6 +25,35 @@ try {
 if (packageSource !== undefined) {
   try {
     const pkg = JSON.parse(packageSource);
+    const locks = (await readdir(project, { withFileTypes: true })).filter(({ name }) =>
+      [
+        'bun.lock',
+        'bun.lockb',
+        'package-lock.json',
+        'npm-shrinkwrap.json',
+        'pnpm-lock.yaml',
+        'yarn.lock',
+      ].includes(name),
+    );
+    const [lock] = locks;
+    if (
+      locks.length !== 1 ||
+      !lock.isFile() ||
+      !['package-lock.json', 'bun.lock'].includes(lock.name)
+    ) {
+      failures.push(
+        'Node template requires a committed package-lock.json or bun.lock as its only lockfile',
+      );
+    } else if (pkg.packageManager !== undefined) {
+      const expected = lock.name === 'bun.lock' ? 'bun' : 'npm';
+      if (
+        typeof pkg.packageManager !== 'string' ||
+        !pkg.packageManager.startsWith(`${expected}@`) ||
+        !pkg.packageManager.split('@')[1]
+      ) {
+        failures.push(`packageManager must match lockfile ${lock.name}`);
+      }
+    }
     for (const [name, version] of Object.entries({
       ...pkg.dependencies,
       ...pkg.devDependencies,
@@ -36,14 +65,6 @@ if (packageSource !== undefined) {
     }
   } catch (error) {
     failures.push(`invalid package.json: ${error.message}`);
-  }
-  try {
-    if (!(await stat(path.join(project, 'package-lock.json'))).isFile())
-      failures.push('Node template requires a committed package-lock.json');
-  } catch (error) {
-    if (error?.code === 'ENOENT')
-      failures.push('Node template requires a committed package-lock.json');
-    else failures.push(`cannot inspect package-lock.json: ${error.message}`);
   }
 }
 

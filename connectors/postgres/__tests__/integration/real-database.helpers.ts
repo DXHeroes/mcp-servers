@@ -17,9 +17,9 @@
  *
  * **It never mocks `pg`.** The real driver, the real wire protocol.
  *
- * **It skips instead of failing when no database is reachable.** CI runs
- * `pnpm test` (through `pnpm check`) with no service containers, so an
- * unreachable server has to be a skip, not a red build. Reachability is probed
+ * `bun run test` skips this suite when no database is reachable. The CI job
+ * for `bun run check` has no service containers. The separate image suite
+ * starts its own PostgreSQL container. This helper probes reachability
  * once at module load with a short timeout; `POSTGRES_TEST_HOST` (plus
  * `_PORT`/`_USER`/`_PASSWORD`) overrides where to look.
  *
@@ -59,14 +59,12 @@ export const TEST_DATABASE_PREFIX = 'mcp_postgres_pkg_test_';
  * Database this run creates and drops — **unique per run**, and that is not
  * cosmetic.
  *
- * The name used to be the fixed literal `mcp_postgres_pkg_test`, dropped
- * `WITH (FORCE)` and recreated in `beforeAll`. Two runs at once (two developers
- * against a shared dev server, or one developer with a watch running plus a
- * `pnpm check`) destroyed each other: one lost the `CREATE` to
- * `duplicate key value violates unique constraint "pg_database_datname_index"`,
- * and the other took 60+ failures reading
- * `database "mcp_postgres_pkg_test" does not exist`, because `WITH (FORCE)`
- * terminated its sessions and dropped its database from under it mid-test.
+ * Previously, `beforeAll` dropped `mcp_postgres_pkg_test` with `WITH (FORCE)`
+ * and recreated it. Concurrent runs, such as a watcher and `bun run check`,
+ * could drop each other's database. One run failed on `CREATE` with
+ * `duplicate key value violates unique constraint "pg_database_datname_index"`.
+ * The other lost its sessions and reported 60+ failures with
+ * `database "mcp_postgres_pkg_test" does not exist`.
  *
  * The seconds go first so a database left behind by a killed run can be swept
  * by age (see `dropStaleTestDatabases`) without any risk to a run in progress;
@@ -148,7 +146,7 @@ const HOST_CANDIDATES =
     : ['host.docker.internal', 'localhost'];
 
 /**
- * Short on purpose: this cost is paid by every `pnpm test` run on a machine
+ * Short on purpose: this cost is paid by every `bun run test` run on a machine
  * without a database, CI included, before anything is skipped.
  */
 const PROBE_TIMEOUT_MS = 2_000;
@@ -215,8 +213,8 @@ export async function settleOutcome(
  * Whether something accepts a TCP connection on the port.
  *
  * Deliberately a raw socket rather than `PostgresClient`: the client's own
- * connect timeout is 10s, and an unroutable address would hold every `pnpm
- * test` run for that long before the suite could skip.
+ * connect timeout is 10s, and an unroutable address would delay
+ * `bun run test` for that long before the suite could skip.
  */
 function tcpReachable(host: string): Promise<boolean> {
   return new Promise((resolve) => {

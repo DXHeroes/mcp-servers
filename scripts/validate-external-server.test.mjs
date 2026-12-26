@@ -138,6 +138,29 @@ test('requires a lockfile for Node projects and permits non-Node projects', asyn
   }
 });
 
+for (const [manager, locks, valid] of [
+  ['bun@1.5.0', ['bun.lock'], true],
+  ['npm@11.0.0', ['package-lock.json'], true],
+  ['bun@1.5.0', ['package-lock.json'], false],
+  ['npm@11.0.0', ['bun.lock'], false],
+  [undefined, ['bun.lock', 'package-lock.json'], false],
+  ['bun@1.5.0', ['bun.lock', 'yarn.lock'], false],
+  ['pnpm@10.0.0', ['package-lock.json'], false],
+]) {
+  test(`checks ${manager} against ${locks.join(', ')}`, async (t) => {
+    const directory = await fixture({ lock: false });
+    t.after(() => rm(directory, { recursive: true }));
+    await writeFile(
+      path.join(directory, 'package.json'),
+      JSON.stringify({ packageManager: manager }),
+    );
+    for (const lock of locks) await writeFile(path.join(directory, lock), '{}');
+    const result = validate(directory);
+    assert.equal(result.status, valid ? 0 : 1, result.stderr);
+    if (!valid) assert.match(result.stderr, /lockfile/);
+  });
+}
+
 test('rejects root-only Docker ignore rules', async () => {
   const directory = await fixture({ ignore: '.git\n.env*\n.npmrc\n.ssh\n.runtime\n' });
   try {
