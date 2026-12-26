@@ -123,7 +123,7 @@ replaced by a fixed error with optional status, allowlisted reason and retry del
 
 ## Build and validation
 
-Run `pnpm build` and `pnpm --filter @dxheroes/mcp-slack test`.
+From the workspace root, run `bun run build` and `bun run --filter @dxheroes/mcp-slack test`.
 Build locally with `docker build -f Dockerfile.connector --build-arg CONNECTOR=slack
 -t mcp-slack:local .`. The independent release selector is `slack-v<package-version>`;
 no release or public app distribution is authorized by these commands.

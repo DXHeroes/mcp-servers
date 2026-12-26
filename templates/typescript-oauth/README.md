@@ -7,12 +7,12 @@ and personal Microsoft accounts. It has no mutation tools. See the [provider ref
 
 ## Run in this repository
 
-Use Node.js 22 and the repository's pinned pnpm version:
+From the repository root, use Bun 1.5.0 for installs and scripts. Node.js 22 runs Vitest and the server.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm build
-pnpm --filter @dxheroes/mcp-oauth-template test
+bun install --frozen-lockfile --ignore-scripts
+bun run build
+bun run --filter @dxheroes/mcp-oauth-template test
 MCP_ACCESS_TOKEN_FILE=/run/secrets/connector-service \
 MCP_ALLOWED_HOSTS=connector.example.com \
 node templates/typescript-oauth/dist/cli.js --http
@@ -44,7 +44,7 @@ consent requirements before rollout. This template performs no app registration 
 2. Set the package name to `@dxheroes/mcp-<id>`, set `mcpPackage: true`, and align the
    metadata ID and independent package/metadata versions. Add the same package exports,
    `files` and CLI `bin` fields as an existing connector. Add its root TypeScript reference
-   and run `pnpm install` to update the workspace lockfile.
+   and run `bun install --ignore-scripts` to update `bun.lock`.
 3. Keep the static endpoint registry and `auth: 'oauth'`. Give each service a stable path,
    metadata ID, tool prefix and minimum scope set. Use the provider's documented OAuth
    endpoints; never put a client secret or an access token in package metadata.
@@ -62,9 +62,10 @@ consent requirements before rollout. This template performs no app registration 
    refusal. A 403 scope failure, throttle, timeout or uncertain write is not a reconnect.
    Never retry a write after an uncertain outcome. Discard provider error bodies.
 8. Add adapted, scrubbed provider fixtures and HTTP tests for account isolation, read/write
-   round trips, throttles, revocation and cancellation. Then run the full `pnpm check` and
-   add the connector to the CI image matrix. `Dockerfile.connector` resolves valid connector
-   IDs from package metadata; no Dockerfile allowlist edit is required.
+   round trips, throttles, revocation and cancellation. Add the connector ID to the OAuth set
+   in `scripts/image-coverage.mjs` and list each route's sorted tool names in `fixtures/image-tools.json`.
+   Run `bun run check` and `bun run check:images`. `Dockerfile.connector` resolves connector
+   IDs from package metadata.
 
 After adaptation, build the independent image with
 `docker build -f Dockerfile.connector --build-arg CONNECTOR=<id> .` and generate catalog

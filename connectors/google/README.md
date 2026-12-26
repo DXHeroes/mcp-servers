@@ -49,7 +49,7 @@ only an explicit 429 refusal. A long throttle returns `RATE_LIMITED` and `retryA
 of waiting. A definite HTTP 401 throws the runtime's upstream credential signal. Insufficient
 scope (403), network failures and uncertain write outcomes never trigger that signal.
 
-Build with `pnpm build`; run `pnpm --filter @dxheroes/mcp-google test`.
+From the workspace root, run `bun run build` and `bun run --filter @dxheroes/mcp-google test`.
 The independent image tag is `google-v<package-version>`; publishing uses the repository's
 normal signed, native multiarch release workflow. No image is published by local tests.
 

@@ -1,25 +1,28 @@
 # Independent TypeScript CRM MCP server
 
-This directory is a complete client-owned repository template. It depends only on published
-official MCP packages, Node.js, and npm. Copy the directory to a new repository; it has no
-`workspace:*`, sibling imports, or unpublished DX Heroes package dependency.
+Copy this directory into a separate repository, including `bun.lock` and `bunfig.toml`.
+The server uses published MCP packages and needs no workspace dependencies.
 
 ## Run and test
 
+Use Bun 1.5.0 for installs and scripts. Node.js 22 runs the tests and server.
+From the new repository root:
+
 ```sh
-npm ci
-npm test
-npm run build
+bun install --frozen-lockfile --ignore-scripts
+bun run test
+bun run build
+bun run validate
+MCP_HOST=127.0.0.1 \
 MCP_ACCESS_TOKEN=local-test-token \
 MCP_ALLOWED_HOSTS=127.0.0.1,localhost \
 MCP_ALLOWED_ORIGINS=https://gateway.example.com \
-npm start
+bun run start
 ```
 
 In another shell:
 
 ```sh
-MCP_SMOKE_TOKEN=local-test-token npm run build
 MCP_SMOKE_TOKEN=local-test-token node scripts/smoke.mjs
 ```
 
@@ -31,8 +34,12 @@ still protects the transport and must be provisioned separately.
 
 ## Build and deploy
 
+Stop the local server to free port 8080. Build the image and verify that the server
+can read a synthetic token from a mounted file before starting it with an environment variable:
+
 ```sh
 docker build -t mcp-crm:local .
+bun run check:file-secret mcp-crm:local
 docker run --rm --read-only --user 12345:12345 --cap-drop ALL \
   --security-opt no-new-privileges -p 127.0.0.1:8080:8080 \
   -e MCP_ACCESS_TOKEN=local-test-token \
@@ -78,6 +85,6 @@ Register `catalog-entry.json` in an administrator-owned catalog manifest only af
 example HTTPS endpoint and verifying the deployed digest. Discovery lists an offer; it does not
 install this source, run its build, certify live health, or grant permission to deploy it.
 
-Use `npm run validate` before committing. A production adapter should add persistent storage,
+Use `bun run validate` before committing. A production adapter should add persistent storage,
 bounded responses, cancellation, authorization at the business-data layer, and focused tests for
 its actual failure modes.

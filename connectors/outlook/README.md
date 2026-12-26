@@ -136,6 +136,7 @@ the fixed `PROVIDER_ERROR` includes `reason: mailbox_rest_unavailable`. Other 40
 keep the generic error. The diagnostic indicates Graph cannot access the current mailbox.
 Read tools have `readOnlyHint`; event delete has `destructiveHint`.
 
-Run `pnpm --filter @dxheroes/mcp-outlook test` and `pnpm check`. Tests use synthetic responses shaped
+From the workspace root, run `bun run build` and `bun run --filter @dxheroes/mcp-outlook test`.
+Run `bun run check` before submitting changes. Tests use synthetic responses shaped
 from the linked Graph references and real local MCP HTTP clients in both protocol eras. They do
 not constitute recorded personal/work-account, provider-consent, latency or preview acceptance.

@@ -1,9 +1,10 @@
+FROM oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS bun
 FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS build
 WORKDIR /source
-RUN corepack enable && corepack prepare pnpm@10.32.0 --activate
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm build
-RUN pnpm --filter @dxheroes/mcp-catalog deploy --legacy --prod /app
+RUN bun install --frozen-lockfile --ignore-scripts && bun run build
+RUN node scripts/package-production.mjs /app @dxheroes/mcp-catalog
 
 FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
 RUN apk add --no-cache --upgrade busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 zlib=1.4-r0 \

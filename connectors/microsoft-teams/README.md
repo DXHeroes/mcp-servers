@@ -54,7 +54,7 @@ References: [effective audience](https://learn.microsoft.com/en-us/entra/identit
 
 ## Deployment and authentication
 
-Build with `pnpm build`; run `node connectors/microsoft-teams/dist/cli.js --http`. The independent
+Build with `bun run build`; run `node connectors/microsoft-teams/dist/cli.js --http`. The independent
 image tag is `microsoft-teams-v<package-version>`; the first verified signed multiarch image is
 `ghcr.io/dxheroes/mcp-microsoft-teams:v0.1.1`. See the [release evidence](../../docs/security-release-2026-11-07.md#published-011-evidence)
 for its immutable digest and verification scope. Provider-account acceptance remains pending.
@@ -135,7 +135,8 @@ reconnect. Permission/tenant denials remain fixed `PROVIDER_ERROR`, never reconn
 Provider error bodies/tokens/causes are not returned. Reads are annotated read-only; posts are
 non-idempotent. There are no destructive tools in this package.
 
-Run `pnpm --filter @dxheroes/mcp-microsoft-teams test` and `pnpm check`. Tests exercise real local MCP
+After building, run `bun run --filter @dxheroes/mcp-microsoft-teams test` from the workspace root.
+Run `bun run check` before submitting changes. Tests exercise real local MCP
 HTTP in both eras, two synthetic work tokens, reads/posts and transport boundaries. They use
 synthetic provider responses, not recorded work-account behavior. Provider login/personal-account
 rejection, admin consent, recorded responses, shared-gateway preview, actual read/write and p95

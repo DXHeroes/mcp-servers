@@ -11,7 +11,7 @@ when a TypeScript starter is appropriate. Plain REST services should use the gat
 
 ## Obtain pinned resources
 
-This skill may be installed without the `mcp-servers` repository. Never assume sibling paths. Ask
+Use Bun 1.5.0 and Node.js 22 for the kit and CRM template. Ask
 the administrator for an approved immutable 40-character release commit, then obtain and verify it:
 
 ```sh
@@ -21,12 +21,13 @@ test "${#MCP_SERVERS_COMMIT}" -eq 40
 git clone --filter=blob:none --no-checkout https://github.com/dxheroes/mcp-servers.git mcp-servers-kit
 git -C mcp-servers-kit checkout --detach "$MCP_SERVERS_COMMIT"
 test "$(git -C mcp-servers-kit rev-parse HEAD)" = "$MCP_SERVERS_COMMIT"
-corepack pnpm --dir mcp-servers-kit install --frozen-lockfile
-corepack pnpm --dir mcp-servers-kit build
+export MCP_SERVERS_KIT="$PWD/mcp-servers-kit"
+bun install --cwd "$MCP_SERVERS_KIT" --frozen-lockfile --ignore-scripts
+bun run --cwd "$MCP_SERVERS_KIT" build
 ```
 
 Copy `mcp-servers-kit/templates/typescript-crm/` into a new unrelated repository. Remove its `.git`
-metadata if the copy mechanism preserved any. Keep the template's lockfile and independent
+metadata if the copy mechanism preserved any. Keep `bun.lock`, `bunfig.toml` and the independent
 dependencies; do not replace them with `workspace:*`, unpublished `@dxheroes/*` packages, or
 absolute imports.
 
@@ -42,15 +43,16 @@ Build all dependencies into the image. Pin source revisions, lockfiles and base 
 `.git`, `.env*`, `.npmrc`, SSH/cloud credentials, private keys and runtime secret paths before any
 `COPY`. Never clone or install at runtime. Native artifacts must match final OS/libc/architecture.
 
-Run inside the new repository:
+For the TypeScript template, run inside the new repository:
 
 ```sh
-npm ci --ignore-scripts
-npm test
-npm run build
-npm run validate
-node ../mcp-servers-kit/scripts/validate-external-server.mjs "$PWD" "$PWD/catalog-entry.json"
+bun install --frozen-lockfile --ignore-scripts
+bun run test
+bun run build
+bun run validate
+node "$MCP_SERVERS_KIT/scripts/validate-external-server.mjs" "$PWD" "$PWD/catalog-entry.json"
 docker build -t mcp-new-server:test .
+bun run check:file-secret mcp-new-server:test
 ```
 
 The external validator imports the built frozen catalog parser from the verified kit checkout. Do

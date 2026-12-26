@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
-import { chmod, copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,13 +11,24 @@ const require = createRequire(new URL('../packages/bundle/package.json', import.
 const { Client, StreamableHTTPClientTransport } = await import(
   require.resolve('@modelcontextprotocol/client')
 );
-const image = process.env.MCP_BUNDLE_IMAGE ?? 'mcp-task3c/bundle:test';
-const name = `mcp-bundle-test-${randomUUID()}`;
+const image = process.env.MCP_BUNDLE_IMAGE;
+const network = process.env.MCP_SMOKE_NETWORK;
+assert.match(
+  network ?? '',
+  /^mcp-smoke-[a-f0-9]{32}$/,
+  'Run bun run check:images to provision the isolated test network',
+);
+assert.match(image ?? '', /^sha256:[a-f0-9]{64}$/);
+const name = `${network}-bundle`;
 const edge = 'fixture-edge-only';
 const catalog = 'fixture-catalog-only';
 const child = 'fixture-child-only';
 const docker = (...args) =>
-  execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync('docker', args, {
+    timeout: 30000,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
 async function until(check, timeout = 15000) {
   const end = Date.now() + timeout;
   let last;
@@ -34,7 +45,8 @@ async function until(check, timeout = 15000) {
 const clients = [];
 const fixtureDir = await mkdtemp(join(tmpdir(), 'bundle-image-regression-'));
 try {
-  await chmod(fixtureDir, 0o755);
+  await chmod(fixtureDir, 0o711);
+  assert.equal((await stat(fixtureDir)).mode & 0o777, 0o711);
   const manifest = JSON.parse(
     await readFile(new URL('../packages/bundle/fixtures/bundle.json', import.meta.url), 'utf8'),
   );
@@ -58,11 +70,17 @@ try {
     env: { PROBE_PID_FILE: '/tmp/broken-pids' },
     maxActive: 1,
   });
-  await writeFile(join(fixtureDir, 'bundle.json'), JSON.stringify(manifest));
-  await copyFile(
-    new URL('../packages/bundle/__tests__/fixtures/closed-stdin.py', import.meta.url),
-    join(fixtureDir, 'closed-stdin.py'),
-  );
+  const script = new URL('../packages/bundle/__tests__/fixtures/closed-stdin.py', import.meta.url);
+  for (const [name, content] of [
+    ['bundle.json', JSON.stringify(manifest)],
+    ['closed-stdin.py', await readFile(script)],
+  ]) {
+    const path = join(fixtureDir, name);
+    // Reproduce a private checkout and umask 077 even on permissive hosts.
+    await writeFile(path, content, { mode: 0o600 });
+    await chmod(path, 0o644);
+    assert.equal((await stat(path)).mode & 0o777, 0o644, name);
+  }
   docker(
     'run',
     '-d',
@@ -85,8 +103,10 @@ try {
     'no-new-privileges',
     '--pids-limit',
     '128',
-    '-p',
-    '127.0.0.1::8080',
+    '--network',
+    network,
+    '--network-alias',
+    'target',
     '-e',
     `MCP_ACCESS_TOKEN=${edge}`,
     '-e',
@@ -102,7 +122,8 @@ try {
     image,
   );
   const info = JSON.parse(docker('inspect', name))[0];
-  const url = `http://127.0.0.1:${info.NetworkSettings.Ports['8080/tcp'][0].HostPort}`;
+  assert.equal(info.Image, image);
+  const url = `http://127.0.0.1:${process.env.MCP_SMOKE_PORT}`;
   const health = async () => {
     const r = await fetch(`${url}/health`, { headers: { Authorization: `Bearer ${edge}` } });
     assert.equal(r.status, 200);
@@ -208,9 +229,8 @@ try {
       results.push({ id, mode: modern ? 'auto' : 'legacy', passed: true });
     }
   }
-  if (!process.env.POSTGRES_TEST_PASSWORD)
-    throw new Error('POSTGRES_TEST_PASSWORD required for actual builtin acceptance');
-  const pgCredential = `host=host.docker.internal port=${process.env.POSTGRES_TEST_PORT ?? '15434'} dbname=postgres user=${process.env.POSTGRES_TEST_USER ?? 'postgres'} password=${process.env.POSTGRES_TEST_PASSWORD} sslmode=disable`;
+  const pgCredential = process.env.MCP_SMOKE_DATABASE;
+  assert.ok(pgCredential);
   for (const modern of [false, true]) {
     const c = await connect('postgres', modern, pgCredential);
     const tools = await c.listTools();

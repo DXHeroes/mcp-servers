@@ -176,17 +176,13 @@ terminates/reaps child groups (TERM then KILL after up to 500 ms), and exits.
 The CLI has a 10-second shutdown deadline. Tini reaps orphan grandchildren in
 Linux; detached group cleanup remains necessary even with an init process.
 
-Run focused host tests with `pnpm --filter @dxheroes/mcp-bundle test` after
-`pnpm build` (POSIX host with `/usr/bin/python3` for the bounded broken-pipe
-fixture). `node scripts/test-bundle.mjs` tests the built image at
-`MCP_BUNDLE_IMAGE` (default `mcp-task3c/bundle:test`) using a read-only arbitrary
-UID container, real official MCP clients, both eras, credential concurrency,
-progress/cancellation, process inventory and shutdown. It mounts a temporary
-read-only synthetic manifest and a bounded broken-pipe fixture to test sibling survival and personal-only mode enforcement in the
-actual image. All credentials in that harness are synthetic; it removes only
-its owned container and temporary fixture directory. These fixtures do
-not exercise real billable providers or prove a production-duration soak.
+On a POSIX host with `/usr/bin/python3`, run `bun run build` and then
+`bun run --filter @dxheroes/mcp-bundle test` from the repository root.
 
-The image harness additionally requires POSTGRES_TEST_PASSWORD (and optional
-POSTGRES_TEST_PORT/POSTGRES_TEST_USER) for its dedicated database fixture at
-host.docker.internal. It executes only SELECT 42; do not use production credentials.
+For the bundle image, run [`bun run check:images`](runtime.md#containers-and-validation).
+The suite supplies the Docker network, port and temporary PostgreSQL database that the
+bundle test needs. It uses synthetic credentials and runs `SELECT 42`.
+
+SDK clients exercise both protocol versions against a read-only container with an arbitrary UID.
+Tests cover concurrent credentials, personal-only mode, progress, cancellation, child processes
+and shutdown. A broken pipe in one child must leave its siblings running.
