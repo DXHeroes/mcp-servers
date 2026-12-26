@@ -5,6 +5,12 @@ title: Průběh změny
 
 ## Závěrečná kontrola
 
+- 2026-12-26 Dva nezávislí hodnotitelé potvrdili [opravy a úplnost](review.md#výsledek-nezávislé-kontroly).
+  V dalším čistém běhu po F7 prošlo 1 992 testů ve Vitestu a 125 v Node.js.
+  V těchto počtech je i 78 testů se skutečnou dočasnou databází. U prvního
+  PR je GitHub bez dostupného PostgreSQL přeskočil jak [před sloučením](https://github.com/DXHeroes/mcp-servers/actions/runs/51959856736),
+  tak [po něm](https://github.com/DXHeroes/mcp-servers/actions/runs/51960261530).
+  V obou bězích na GitHubu prošlo 1 673 testů ve Vitestu a 107 v Node.js.
 - 2026-12-26 F7: Větev vychází přímo z výsledku prvního PR. Ověřili jsme
   rodiče, autora, zprávu i obsah commitu. Všech 507 souborů mimo plán se
   shoduje s otestovanou verzí včetně práv ke spuštění. Platí původní

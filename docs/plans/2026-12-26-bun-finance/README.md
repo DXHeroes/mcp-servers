@@ -3,7 +3,7 @@ type: plan-state
 title: Bun a finanční konektory MCP
 tier: full
 kind: code
-phase: review
+phase: report
 status: active
 branch: feat/finance-connectors
 base: main
@@ -19,6 +19,8 @@ updated: 2026-12-26
 instalaci a spouštění příkazů na Bun. Od `c6d627c` spouští CI i každý
 obraz konektoru. Druhý PR přidá pět nástrojů pro čtení výpisů Fio,
 kurzy ČNB a ověření DIČ ve VIES. Samostatné servery dál běží na Node.js.
+[Nezávislá kontrola](review.md#výsledek-nezávislé-kontroly) potvrdila
+opravy i úplnost podkladů pro druhý PR.
 
 ## Stav a otevřené body
 
@@ -34,8 +36,8 @@ Dva původní testy prohlížeče dál selhávají. [Výsledky](log.md) odlišuj
 běh původní sady od zkoušky v upravené kopii.
 
 Ve veřejné historii se všech 507 souborů mimo plán shoduje s otestovanou
-verzí. Zbývá nezávisle posoudit opravy a úplnost kontroly. Po sloučení
-ověříme CI, veřejný archiv a čisté sestavení hostitele z tohoto archivu.
+verzí. Zbývá připojit zprávu a ověřit výslednou revizi před odesláním.
+Po sloučení ověříme CI, veřejný archiv a čisté sestavení hostitele.
 Betu ověříme až po začlenění výchozí větve s Bunem a sloučení navazující
 změny podle [postupu doručení](rollout.md).
 
@@ -66,3 +68,4 @@ změny podle [postupu doručení](rollout.md).
 - [Předání během plánování](handoffs/handoff-2026-12-26-1236.md)
 - [Předání k implementaci](handoffs/handoff-2026-12-26-1349.md)
 - [Předání ke kontrole](handoffs/handoff-2026-12-26-2055.md)
+- [Předání k doručení](handoffs/handoff-2026-12-26-2256.md)

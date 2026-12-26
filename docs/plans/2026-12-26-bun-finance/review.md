@@ -1,6 +1,7 @@
 ---
 type: review
 title: Kontrola finančních nástrojů a převzetí knihoven
+verdict: pass
 ---
 
 ## Rozsah
@@ -149,3 +150,17 @@ k opravám, jsme porovnali původní a nový výsledek. Zbývají tři případy
   výsledku poskytne GitHub až po sloučení.
 - AC-8.2: Původní sada v prohlížeči dál vykazuje [dvě stejné chyby](log.md#omezení-výsledků).
   V oddělené kopii prošlo všech 29 scénářů.
+
+## Výsledek nezávislé kontroly
+
+První hodnotitel porovnal všech 27 připomínek s opravami F3 až F7.
+Ověřil opravu všech 11 důležitých a deseti drobných připomínek.
+Šest drobných bodů zůstává odložených z důvodů v tabulce výše.
+Další závadu v opravách nenašel.
+
+Druhý hodnotitel prověřil úplnost. U všech 24 kritérií porovnal
+jednotlivá tvrzení s výsledky, kódem a původními posudky. Znovu
+přepočítal 1 240 částek podle 155 kurzů ČNB. Nenašel chybějící důkaz
+pro tuto fázi, opomenutou oblast ani připomínku bez rozhodnutí.
+Potvrdil i tři výjimky uvedené výše. Změny mohou pokračovat
+podle [postupu doručení](rollout.md).
