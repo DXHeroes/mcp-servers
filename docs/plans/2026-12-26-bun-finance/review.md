@@ -49,8 +49,8 @@ Tento záznam se s veřejnou historií nepřenáší.
 | Návody 1 | Bez účtu nešlo podle návodu spustit oba dotazy Fia. | F5 přidala ukázku s umělými údaji a prodlevou. Ověřili jsme i výsledky. |
 | Návody 2 | Až za příkazem se čtenář dozvěděl, že testy mohou vybrat dostupný PostgreSQL a vytvářet i mazat databáze. | F5 a F6 přesunuly pokyny k výběru dočasné databáze a oprávněním před příkazy. |
 | Údržba 1 | Po přesunu chyběly závislosti konektorů v kontrolách při PR i v pravidelných kontrolách. | F6 zahrnula ověřený zámek do obou kontrol. D44 vysvětluje, kdy je nutný také manifest. |
-| Historie 1 | Starší verze plánu popisovaly složení distribucí hostitele. | F7 probíhá. Před zveřejněním je nutné zkontrolovat i mezilehlé commity. |
-| Historie 2 | V plánu zůstaly provozní údaje, původní práva a postup ověření nasazení hostitele. | F7 odděluje provozní podklady od veřejného popisu požadavků a výsledků. Kontrola historie zbývá. |
+| Historie 1 | Starší verze plánu popisovaly složení distribucí hostitele. | F7 ponechala původní historii jen v místní záloze. Veřejná větev začíná výsledkem prvního PR. |
+| Historie 2 | V plánu zůstaly provozní údaje, původní práva a postup ověření nasazení hostitele. | F7 oddělila provozní podklady od veřejného popisu požadavků a výsledků. Zkontrolovali jsme i obsah historie. |
 | Provoz 1 | Samostatné testy verzí a licencí selhávaly po čisté instalaci i po změně revize. | F6 doplnila přípravu knihoven. V obou případech prošlo všech 495 testů. |
 
 ### Drobné připomínky
@@ -138,3 +138,14 @@ výsledky opakovaných zkoušek.
 | AC-8.1 | 12 | Místní archiv ověřen. Chybí kontrola převzatého zámku a oddělení interních záznamů. | F6, F7 a doručení |
 | AC-8.2 | 13 | Přechod i návrat zachovaly data všech testovacích připojení. Dvě původní chyby testů prohlížeče. | Výchozí stav |
 | AC-8.3 | 13 | Dvacet změn odmítnuto. Při samostatném spuštění selhaly kontroly verzí a licencí. | F5 a F6 |
+
+## Opakované ověření po opravách
+
+Z 207 kontrol jich po F3 až F7 prošlo 204. U všech 15 bodů, které vedly
+k opravám, jsme porovnali původní a nový výsledek. Zbývají tři případy:
+
+- AC-2.2: 53 místních spojení prošlo. Běh pro 15 obrazů na GitHubu vyžaduje nový PR.
+- AC-8.1: Shodu zdrojů jsme ověřili na místním archivu. Skutečný archiv
+  výsledku poskytne GitHub až po sloučení.
+- AC-8.2: Původní sada v prohlížeči dál vykazuje [dvě stejné chyby](log.md#omezení-výsledků).
+  V oddělené kopii prošlo všech 29 scénářů.

@@ -33,10 +33,11 @@ a oprávnění v Gateway beze změny. Po F6 prošla i kontrola závislostí.
 Dva původní testy prohlížeče dál selhávají. [Výsledky](log.md) odlišují
 běh původní sady od zkoušky v upravené kopii.
 
-Probíhá kontrola veřejné historie druhého PR (F7). Po sloučení zbývá
-ověřit CI, skutečný veřejný archiv a čisté sestavení hostitele z tohoto
-archivu. Na ověření bety dojde až po začlenění výchozí větve s Bunem
-a sloučení navazující změny podle [postupu doručení](rollout.md).
+Ve veřejné historii se všech 507 souborů mimo plán shoduje s otestovanou
+verzí. Zbývá nezávisle posoudit opravy a úplnost kontroly. Po sloučení
+ověříme CI, veřejný archiv a čisté sestavení hostitele z tohoto archivu.
+Betu ověříme až po začlenění výchozí větve s Bunem a sloučení navazující
+změny podle [postupu doručení](rollout.md).
 
 | Požadavek | Kde se ověří | Úkoly |
 | --- | --- | --- |

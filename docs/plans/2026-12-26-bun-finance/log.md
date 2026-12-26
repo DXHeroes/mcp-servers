@@ -3,6 +3,15 @@ type: log
 title: Průběh změny
 ---
 
+## Závěrečná kontrola
+
+- 2026-12-26 F7: Větev vychází přímo z výsledku prvního PR. Ověřili jsme
+  rodiče, autora, zprávu i obsah commitu. Všech 507 souborů mimo plán se
+  shoduje s otestovanou verzí včetně práv ke spuštění. Platí původní
+  schválení 24 kritérií. Kontroly z [testovací strategie](test-strategy.md)
+  prošly. Hostitel přečetl všech 522 souborů místního archivu. Výsledky
+  [opakované kontroly](review.md) zahrnují i obě edice po F6.
+
 ## 26. prosince 2026 · Bun a obrazy
 
 Po T4 jsme ověřili dvě čisté instalace. U původních 18 projektů
@@ -23,8 +32,8 @@ mimo plán s výsledkem prvního PR. Obsah se shodoval (D17).
   po 29 999 ms a přijala ho po 30 000 ms. Stejná hranice platila po chybě
   a zrušení. Ověřili jsme také změnu pozice kurzoru (D22 a D24).
 - T6: U 155 kurzů z pěti lístků ČNB souhlasilo 1 240 přepočtů s nezávislým
-  výpočtem pomocí `Decimal`. Za 200 PHP vyšlo 84,09 Kč. Pro neděli
-  5. ledna 2025 platil kurz z pátku 3. ledna.
+  výpočtem pomocí `Decimal`. Za 200 PHP vyšlo 84,09 Kč.
+  Pro neděli 5. ledna 2025 platil kurz z pátku 3. ledna.
 - T7: U VIES jsme ověřili všech 28 kódů zemí a 13 uložených odpovědí.
   Ve čtyřech veřejných zkouškách s umělými údaji měly platné i neplatné
   DIČ, výpadek a překročení limitu stejný stav HTTP 200.
@@ -87,6 +96,5 @@ klient ukončit čtení po uvolnění odpovědi z paměti. V oddělené kopii
 s uchovanou odpovědí prošlo 12 běhů po 16 případech. Při opakování celé
 nezměněné sady bez mezipaměti prošlo 12 964 testů ve Vitestu a 526 v Node.js.
 
-[Kontrola](review.md) pokračuje úkolem F7. Veřejný archiv druhého PR,
-CI po jeho sloučení a běžící beta jsou dosud neověřené. Pořadí dalších
-kontrol určuje [postup doručení](rollout.md).
+Veřejný archiv druhého PR, CI po jeho sloučení a běžící beta jsou dosud
+neověřené. Pořadí dalších kontrol určuje [postup doručení](rollout.md).
