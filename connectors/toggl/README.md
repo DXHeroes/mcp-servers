@@ -56,6 +56,11 @@ workspace admin in Toggl first. Endpoints: `GET /workspaces/{workspace_id}/users
 
 ## Limits and troubleshooting
 
+`toggl_report_weekly` preserves each row's `seconds` array. When both dates are valid
+`YYYY-MM-DD` values and the array has one entry per calendar day from start to end inclusive,
+the row also includes `days`, for example `[{"date":"2024-02-29","seconds":900}]`.
+For rows without dates, use `toggl_report_detailed` and group entries by timestamp.
+
 The client paces requests at roughly one per second per token and retries bounded rate limits at
 most three times, never sleeping more than 15 seconds for one retry. Time-entry lists return 50 by
 default and at most 200; that endpoint has no upstream paging, so the connector keeps the newest

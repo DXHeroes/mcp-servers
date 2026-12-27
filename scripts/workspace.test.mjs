@@ -17,6 +17,12 @@ test('Bun selects all projects including OAuth and excludes standalone CRM', () 
     '@hono/node-server': '2.1.6',
     hono: '4.13.16',
     ws: '8.23.1',
+    'css-what': '8.1.0',
+    domutils: '4.1.2',
+    parse5: '8.1.1',
+  });
+  assert.deepEqual(pkg.patchedDependencies, {
+    'domutils@4.1.2': 'patches/domutils@4.1.2.patch',
   });
   assert.deepEqual(pkg.trustedDependencies, []);
   const crm = read('templates/typescript-crm/package.json');
@@ -31,11 +37,15 @@ test('Bun selects all projects including OAuth and excludes standalone CRM', () 
   const refs = read('tsconfig.json').references;
   const paths = refs.map(({ path }) => path.replace(/^\.\//, ''));
   for (const path of [
-    ...['bundle', 'catalog', 'graph', 'kit', 'runtime'].map((id) => `packages/${id}`),
+    ...['bundle', 'catalog', 'graph', 'kit', 'provider-json', 'runtime'].map(
+      (id) => `packages/${id}`,
+    ),
     ...[
       'abra-flexi',
       'byzdata',
+      'cnb',
       'fakturoid',
+      'fio',
       'gemini-decisions',
       'gemini-deep-research',
       'google',
@@ -45,6 +55,7 @@ test('Bun selects all projects including OAuth and excludes standalone CRM', () 
       'postgres',
       'slack',
       'toggl',
+      'vies',
     ].map((id) => `connectors/${id}`),
     'templates/typescript-oauth',
   ]) {
@@ -66,6 +77,7 @@ test('Bun selects all projects including OAuth and excludes standalone CRM', () 
       assert.equal(lock.workspaces[project].name, read(`${project}/package.json`).name);
     assert.deepEqual(lock.trustedDependencies, []);
     assert.deepEqual(lock.overrides, manifest.overrides);
+    assert.deepEqual(lock.patchedDependencies, manifest.patchedDependencies);
     for (const [name, version] of Object.entries(manifest.overrides))
       assert.equal(lock.packages[name][0], `${name}@${version}`);
   }

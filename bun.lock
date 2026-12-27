@@ -30,7 +30,7 @@
     },
     "connectors/byzdata": {
       "name": "@dxheroes/mcp-byzdata",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "bin": {
         "mcp-byzdata": "./dist/cli.js",
       },
@@ -41,6 +41,24 @@
         "zod": "4.6.7",
       },
       "devDependencies": {
+        "typescript": "5.9.3",
+        "vitest": "4.1.11",
+      },
+    },
+    "connectors/cnb": {
+      "name": "@dxheroes/mcp-cnb",
+      "version": "0.1.0",
+      "bin": {
+        "mcp-cnb": "./dist/cli.js",
+      },
+      "dependencies": {
+        "@dxheroes/mcp-kit": "workspace:*",
+        "@dxheroes/mcp-provider-json": "workspace:*",
+        "@dxheroes/mcp-runtime": "workspace:*",
+        "zod": "4.6.7",
+      },
+      "devDependencies": {
+        "@modelcontextprotocol/client": "2.4.0",
         "typescript": "5.9.3",
         "vitest": "4.1.11",
       },
@@ -57,6 +75,24 @@
         "zod": "4.6.7",
       },
       "devDependencies": {
+        "typescript": "5.9.3",
+        "vitest": "4.1.11",
+      },
+    },
+    "connectors/fio": {
+      "name": "@dxheroes/mcp-fio",
+      "version": "0.1.0",
+      "bin": {
+        "mcp-fio": "./dist/cli.js",
+      },
+      "dependencies": {
+        "@dxheroes/mcp-kit": "workspace:*",
+        "@dxheroes/mcp-provider-json": "workspace:*",
+        "@dxheroes/mcp-runtime": "workspace:*",
+        "zod": "4.6.7",
+      },
+      "devDependencies": {
+        "@modelcontextprotocol/client": "2.4.0",
         "typescript": "5.9.3",
         "vitest": "4.1.11",
       },
@@ -201,7 +237,7 @@
     },
     "connectors/toggl": {
       "name": "@dxheroes/mcp-toggl",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "bin": {
         "mcp-toggl": "./dist/cli.js",
       },
@@ -211,6 +247,24 @@
         "zod": "4.6.7",
       },
       "devDependencies": {
+        "typescript": "5.9.3",
+        "vitest": "4.1.11",
+      },
+    },
+    "connectors/vies": {
+      "name": "@dxheroes/mcp-vies",
+      "version": "0.1.0",
+      "bin": {
+        "mcp-vies": "./dist/cli.js",
+      },
+      "dependencies": {
+        "@dxheroes/mcp-kit": "workspace:*",
+        "@dxheroes/mcp-provider-json": "workspace:*",
+        "@dxheroes/mcp-runtime": "workspace:*",
+        "zod": "4.6.7",
+      },
+      "devDependencies": {
+        "@modelcontextprotocol/client": "2.4.0",
         "typescript": "5.9.3",
         "vitest": "4.1.11",
       },
@@ -261,9 +315,16 @@
     },
     "packages/kit": {
       "name": "@dxheroes/mcp-kit",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "zod": "4.6.7",
+      },
+    },
+    "packages/provider-json": {
+      "name": "@dxheroes/mcp-provider-json",
+      "version": "0.1.0",
+      "devDependencies": {
+        "vitest": "4.1.11",
       },
     },
     "packages/runtime": {
@@ -295,9 +356,15 @@
     },
   },
   "trustedDependencies": [],
+  "patchedDependencies": {
+    "domutils@4.1.2": "patches/domutils@4.1.2.patch",
+  },
   "overrides": {
     "@hono/node-server": "2.1.6",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2",
     "hono": "4.13.16",
+    "parse5": "8.1.1",
     "ws": "8.23.1",
     "zod": "4.6.7",
   },
@@ -328,7 +395,11 @@
 
     "@dxheroes/mcp-catalog": ["@dxheroes/mcp-catalog@workspace:packages/catalog"],
 
+    "@dxheroes/mcp-cnb": ["@dxheroes/mcp-cnb@workspace:connectors/cnb"],
+
     "@dxheroes/mcp-fakturoid": ["@dxheroes/mcp-fakturoid@workspace:connectors/fakturoid"],
+
+    "@dxheroes/mcp-fio": ["@dxheroes/mcp-fio@workspace:connectors/fio"],
 
     "@dxheroes/mcp-gemini-decisions": ["@dxheroes/mcp-gemini-decisions@workspace:connectors/gemini-decisions"],
 
@@ -350,11 +421,15 @@
 
     "@dxheroes/mcp-postgres": ["@dxheroes/mcp-postgres@workspace:connectors/postgres"],
 
+    "@dxheroes/mcp-provider-json": ["@dxheroes/mcp-provider-json@workspace:packages/provider-json"],
+
     "@dxheroes/mcp-runtime": ["@dxheroes/mcp-runtime@workspace:packages/runtime"],
 
     "@dxheroes/mcp-slack": ["@dxheroes/mcp-slack@workspace:connectors/slack"],
 
     "@dxheroes/mcp-toggl": ["@dxheroes/mcp-toggl@workspace:connectors/toggl"],
+
+    "@dxheroes/mcp-vies": ["@dxheroes/mcp-vies@workspace:connectors/vies"],
 
     "@google/genai": ["@google/genai@3.6.1", "", { "dependencies": { "google-auth-library": "10.9.1", "p-retry": "4.6.2", "protobufjs": "7.6.6", "ws": "8.23.1" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.25.2" }, "optionalPeers": ["@modelcontextprotocol/sdk"] }, "sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg=="],
 
@@ -512,7 +587,7 @@
 
     "css-select": ["css-select@5.2.2", "", { "dependencies": { "boolbase": "1.0.0", "css-what": "6.2.2", "domhandler": "5.0.3", "domutils": "3.2.2", "nth-check": "2.1.1" } }, "sha512-TizTzUddG/xYLA3NXodFM0fSbNizXjOKhqiQQwvhlspadZokn1KDy0NZFS0wuEubIYAV5/c1/lAr0TaaFXEXzw=="],
 
-    "css-what": ["css-what@6.2.2", "", {}, "sha512-u/O3vwbptzhMs3L1fQE82ZSLHQQfto5gyZzwteVIEyeaY5Fc7R4dapF/BvRoSYFeqfBk4m0V1Vafq5Pjv25wvA=="],
+    "css-what": ["css-what@8.1.0", "", {}, "sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ=="],
 
     "data-uri-to-buffer": ["data-uri-to-buffer@4.0.1", "", {}, "sha512-0R9ikRb668HB7QDxT1vkpuUBtqc53YyAwMwGeUFKRojY/NWKvdZ+9UYtRfGmhqNbRkTSVpMbmyhXipFFv2cb/A=="],
 
@@ -528,7 +603,7 @@
 
     "domhandler": ["domhandler@5.0.3", "", { "dependencies": { "domelementtype": "2.3.0" } }, "sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w=="],
 
-    "domutils": ["domutils@3.2.2", "", { "dependencies": { "dom-serializer": "2.0.0", "domelementtype": "2.3.0", "domhandler": "5.0.3" } }, "sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw=="],
+    "domutils": ["domutils@4.1.2", "", { "dependencies": { "dom-serializer": "^3.2.0", "domelementtype": "^3.0.0", "domhandler": "^6.0.0" } }, "sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg=="],
 
     "dunder-proto": ["dunder-proto@1.0.1", "", { "dependencies": { "call-bind-apply-helpers": "1.0.2", "es-errors": "1.3.0", "gopd": "1.2.0" } }, "sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A=="],
 
@@ -692,7 +767,7 @@
 
     "p-retry": ["p-retry@4.6.2", "", { "dependencies": { "@types/retry": "0.12.0", "retry": "0.13.1" } }, "sha512-312Id396EbJdvRONlngUx0NydfrIQ5lsYu0znKVUzVvArzEIt08V1qhtyESbGVd1FGX7UKtiFp5uwKZdM8wIuQ=="],
 
-    "parse5": ["parse5@7.3.0", "", { "dependencies": { "entities": "6.0.1" } }, "sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw=="],
+    "parse5": ["parse5@8.1.1", "", { "dependencies": { "entities": "^9.0.0" } }, "sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w=="],
 
     "parse5-htmlparser2-tree-adapter": ["parse5-htmlparser2-tree-adapter@7.1.0", "", { "dependencies": { "domhandler": "5.0.3", "parse5": "7.3.0" } }, "sha512-ruw5xyKs6lrpo9x9rCZqZZnIUntICjQAd0Wsmp396Ul9lN/h+ifgVV1x1gZHi8euej6wTfpqX8j+BFQxF0NS/g=="],
 
@@ -838,18 +913,26 @@
 
     "body-parser/content-type": ["content-type@2.1.0", "", {}, "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag=="],
 
+    "domutils/dom-serializer": ["dom-serializer@3.2.0", "", { "dependencies": { "domelementtype": "^3.0.0", "domhandler": "^6.0.0", "entities": "^9.0.0" } }, "sha512-qSwy2wBIDAEcElArdIvo2TIarfWJuyKrtmNFPQ43l3ADeEdvXxTcmjFKb+Xw+1ryolATMQLCsecVnypTnFeHKg=="],
+
+    "domutils/domelementtype": ["domelementtype@3.0.0", "", {}, "sha512-umCQid3jKbDmVjx8jGaW7uUykm4DEUeyV21hPxNMo2nV955DhUThwqyOIDtreepP31hl84X7G5U9ZfsWvIB3Pg=="],
+
+    "domutils/domhandler": ["domhandler@6.0.1", "", { "dependencies": { "domelementtype": "^3.0.0" } }, "sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg=="],
+
     "encoding-sniffer/iconv-lite": ["iconv-lite@0.6.3", "", { "dependencies": { "safer-buffer": "2.1.2" } }, "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw=="],
 
     "htmlparser2/entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
 
     "negotiator/content-type": ["content-type@2.1.0", "", {}, "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag=="],
 
-    "parse5/entities": ["entities@6.0.1", "", {}, "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="],
+    "parse5/entities": ["entities@9.0.0", "", {}, "sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg=="],
 
     "pg/pg-protocol": ["pg-protocol@1.16.1", "", {}, "sha512-p9VOFMiHB/ZbJATetbg+99PxssTVSQRnyuPSQ67mN1+1KBOjZaZ83ZQzltnxPhJwSsC3nwVjJ10DVJlerbFzLg=="],
 
     "type-is/content-type": ["content-type@2.1.0", "", {}, "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag=="],
 
     "whatwg-encoding/iconv-lite": ["iconv-lite@0.6.3", "", { "dependencies": { "safer-buffer": "2.1.2" } }, "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw=="],
+
+    "domutils/dom-serializer/entities": ["entities@9.0.0", "", {}, "sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg=="],
   }
 }

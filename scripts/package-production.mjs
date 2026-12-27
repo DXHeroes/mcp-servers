@@ -1,5 +1,5 @@
 // From the workspace root after frozen install and build:
-// node scripts/package-production.mjs OUTPUT WORKSPACE_NAME [WORKSPACE_NAME ...]
+// node scripts/package-production.mjs [--library] OUTPUT WORKSPACE_NAME [WORKSPACE_NAME ...]
 import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
@@ -16,7 +16,8 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
 const root = realpathSync('.');
-const [output, ...names] = process.argv.slice(2);
+const library = process.argv[2] === '--library';
+const [output, ...names] = process.argv.slice(library ? 3 : 2);
 const read = (dir) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
 const workspaces = new Map();
 for (const file of globSync(read(root).workspaces.map((pattern) => `${pattern}/package.json`))) {
@@ -33,6 +34,15 @@ if (
   names.some((name) => !workspaces.has(name))
 )
   throw new Error('Expected an output directory and distinct known workspace names');
+function isConnector(dir, pkg) {
+  return dirname(dir) === join(root, 'connectors') && pkg.mcpPackage === true;
+}
+if (library) {
+  for (const name of names) {
+    const dir = workspaces.get(name);
+    if (!isConnector(dir, read(dir))) throw new Error(`Expected a connector workspace: ${name}`);
+  }
+}
 mkdirSync(output, { recursive: true });
 const out = realpathSync(output);
 if (readdirSync(out).length) throw new Error('Expected empty output directory');
@@ -76,6 +86,7 @@ function licenseFile(dir, pkg) {
 }
 
 function copyPackage(src, dest, pkg, workspace) {
+  const omitCli = library && workspace && isConnector(src, pkg);
   const files = workspace ? new Set(['package.json', ...pkg.files]) : new Set(readdirSync(src));
   if (workspace) {
     for (const file of readdirSync(src)) if (/^(license|notice)\b/i.test(file)) files.add(file);
@@ -91,11 +102,31 @@ function copyPackage(src, dest, pkg, workspace) {
       filter: (path) => {
         if (basename(path) === 'node_modules') return false;
         if (lstatSync(path).isSymbolicLink()) throw new Error(`Unexpected link ${path}`);
+        if (omitCli && dirname(path) === join(src, 'dist') && basename(path).startsWith('cli.'))
+          return false;
         return true;
       },
     });
   }
-  if (workspace) {
+  if (omitCli) {
+    const dist = join(dest, 'dist');
+    for (const file of readdirSync(dist, { recursive: true, withFileTypes: true })) {
+      if (!file.isFile() || !/\.[cm]?js$/.test(file.name)) continue;
+      const path = join(file.parentPath, file.name);
+      if (readFileSync(path, 'utf8').includes('@dxheroes/mcp-runtime'))
+        throw new Error(`${pkg.name} references @dxheroes/mcp-runtime in ${relative(dest, path)}`);
+    }
+    // Traverse the same dependency edges that the staged manifest declares.
+    delete pkg.bin;
+    for (const deps of [
+      pkg.dependencies,
+      pkg.optionalDependencies,
+      pkg.peerDependencies,
+      pkg.peerDependenciesMeta,
+    ])
+      delete deps?.['@dxheroes/mcp-runtime'];
+    writeFileSync(join(dest, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
+  } else if (workspace) {
     for (const bin of Object.values(pkg.bin ?? {})) entry(dest, bin);
     if (pkg.mcpPackage || ['@dxheroes/mcp-catalog', '@dxheroes/mcp-bundle'].includes(pkg.name))
       required(dest, 'dist/cli.js');
@@ -176,9 +207,8 @@ function visit(src) {
   return record;
 }
 for (const name of names) visit(workspaces.get(name));
-writeFileSync(
-  join(out, 'inventory.json'),
-  `${JSON.stringify({ roots: names, packages: [...records.values()] }, null, 2)}\n`,
-);
+const inventory = { roots: names, packages: [...records.values()] };
+if (library) inventory.mode = 'library';
+writeFileSync(join(out, 'inventory.json'), `${JSON.stringify(inventory, null, 2)}\n`);
 // Normalize only the staged copies. Recursive chmod skips links; X preserves executable intent.
 execFileSync('chmod', ['-R', 'a+rX,go-w', out]);

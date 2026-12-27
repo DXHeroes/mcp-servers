@@ -24,6 +24,9 @@ On 2026-11-28, `deep-research-preview-04-2026` returned a cited report. Google r
 `deep-research-latest`. Follow-ups use `gemini-flash-latest`, which answered a question using the
 retrieved report. Google rejects a model request that passes an agent ID as `previous_interaction_id`.
 
+When switching clients, allow both model identifiers and render the report from either the
+first text block or `structuredContent.text`. Concatenating both displays the same report twice.
+
 Each follow-up makes one read and at most one billable model request. A provider error or a
 response requiring continuation ends the call. Google estimates $1–3 for a typical background
 research task. [Deep Research pricing](https://aistudio.google.com/docs/deep-research#estimated-costs)

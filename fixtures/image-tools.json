@@ -42,6 +42,7 @@
     "get_company_relations",
     "search_company"
   ],
+  "cnb/mcp": ["cnb_convert_to_czk", "cnb_get_rates"],
   "fakturoid/mcp": [
     "fakturoid_create_expense",
     "fakturoid_create_expense_payment",
@@ -89,6 +90,7 @@
     "fakturoid_update_invoice",
     "fakturoid_update_subject"
   ],
+  "fio/mcp": ["fio_get_period", "fio_get_statement"],
   "gemini-decisions/mcp": ["gemini_decisions"],
   "gemini-deep-research/mcp": ["deep_research", "deep_research_followup"],
   "google/contacts/mcp": [
@@ -246,5 +248,6 @@
     "toggl_update_tag",
     "toggl_update_task",
     "toggl_update_time_entry"
-  ]
+  ],
+  "vies/mcp": ["vies_check_vat"]
 }

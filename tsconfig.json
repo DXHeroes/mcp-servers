@@ -32,7 +32,16 @@
       "path": "./connectors/byzdata"
     },
     {
+      "path": "./connectors/cnb"
+    },
+    {
       "path": "./connectors/fakturoid"
+    },
+    {
+      "path": "./packages/provider-json"
+    },
+    {
+      "path": "./connectors/fio"
     },
     {
       "path": "./connectors/gemini-decisions"
@@ -48,6 +57,9 @@
     },
     {
       "path": "./connectors/toggl"
+    },
+    {
+      "path": "./connectors/vies"
     },
     {
       "path": "./packages/runtime"

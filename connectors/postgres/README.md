@@ -3,6 +3,29 @@
 Bounded PostgreSQL query and explicit SQL execution tools. Connection details stay in the connector
 credential channel and are never tool arguments.
 
+## Integration tests
+
+Use a **disposable PostgreSQL server** for integration tests, including `bun run check` and
+`bun run test` from the workspace root. Set `POSTGRES_TEST_HOST`, `POSTGRES_TEST_PORT`,
+`POSTGRES_TEST_USER` and `POSTGRES_TEST_PASSWORD` explicitly. With an unset or empty host,
+the suite tries `host.docker.internal` then `localhost`, using the first server where the
+role can run `SELECT 1` in `postgres`. The default port is 5432; user and password both
+default to `postgres`.
+
+The role must be able to connect to `postgres`, create and drop test databases and terminate
+their sessions. Cleanup can also force-drop `mcp_postgres_pkg_test` regardless of age and
+matching `mcp_postgres_pkg_test_<timestamp>_<pid>_<suffix>` databases at least six hours old.
+
+Any nonempty `POSTGRES_TEST_REQUIRED` value (even `false`) fails the suite if no server
+passes the probe. Unsetting it only allows a skip when the probe fails. To run without
+a database, first verify that the loopback port below is unused, then set these variables
+in the shell where you run the tests:
+
+```sh
+export POSTGRES_TEST_HOST=127.0.0.1 POSTGRES_TEST_PORT=65431
+unset POSTGRES_TEST_REQUIRED
+```
+
 ## Credential and deployment
 
 Accepted raw credentials are a PostgreSQL URL or keyword form:
@@ -28,6 +51,10 @@ docker run --rm -p 127.0.0.1:8080:8080 \
 Private database targets are allowed unless `MCP_ALLOW_PRIVATE_NETWORK_TARGETS=false`; link-local
 and unspecified addresses remain blocked. Per-user credentials let each user choose a database
 host, so constrain egress. Use a dedicated least-privilege database role.
+
+Connections use `application_name=dxheroes-mcp-postgres`. Update monitoring filters and alerts
+that group sessions by a previous client name. Direct import hosts must enforce the package's
+`destructive: 'BLOCKED'` default when creating a new connection.
 
 ## MCP surface and permissions
 

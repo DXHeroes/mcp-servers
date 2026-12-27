@@ -28,6 +28,10 @@ Three templated Markdown resources accept a Czech company registration number (`
 
 ## Limits and troubleshooting
 
+The Justice.cz parser decodes HTML entities and reads document tables even when the page
+omits `<tbody>`. A parsed page deeper than 256 levels raises `UPSTREAM_ERROR` before
+the connector runs any selectors.
+
 Results reflect public upstream registries and can be incomplete, delayed, unavailable or
 inconsistent between sources. Health assessment is derived guidance, not legal, credit or
 insolvency advice. Validate important conclusions against the named public register. A not-found

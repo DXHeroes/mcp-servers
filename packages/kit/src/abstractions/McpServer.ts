@@ -12,6 +12,7 @@ import type {
   McpResource,
   McpTool,
 } from '../types/mcp.js';
+import type { SafeFetchOptions } from '../utils/ssrf.js';
 
 /**
  * The upstream's continuation, carried back on a later round of a
@@ -85,6 +86,8 @@ export type ToolCallOutcome =
 export interface ToolCallContext {
   signal: AbortSignal;
   onProgress?: () => Promise<void>;
+  /** Trusted host policy for the entire request, including DNS checks and redirects. */
+  safeFetch?: (input: string | URL, init?: SafeFetchOptions) => Promise<Response>;
 }
 
 export abstract class McpServer {

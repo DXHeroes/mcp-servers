@@ -5,6 +5,7 @@
  * Shared setup lives in `client.helpers.ts`.
  */
 
+import './mock-dns.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MerkClient } from '../src/client.js';
 import { beginClientTest, endClientTest, mockFetch, mockResponse } from './client.helpers.js';

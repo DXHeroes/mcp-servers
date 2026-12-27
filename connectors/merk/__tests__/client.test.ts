@@ -5,6 +5,8 @@
  * Shared setup lives in `client.helpers.ts`.
  */
 
+import './mock-dns.js';
+import { lookup } from 'node:dns/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MerkApiError, MerkClient } from '../src/client.js';
 import { beginClientTest, endClientTest, mockFetch, mockResponse } from './client.helpers.js';
@@ -26,6 +28,7 @@ describe('MerkClient', () => {
       // Awaited, not fire-and-forget: `safeFetch` validates the host before it
       // reaches `fetch`, so the call no longer lands in the same microtask.
       await c.subscriptionInfo();
+      expect(lookup).toHaveBeenCalledWith('api.merk.cz', { all: true });
       expect(mockFetch).toHaveBeenCalledWith(
         expect.stringContaining('https://api.merk.cz'),
         expect.objectContaining({
@@ -40,6 +43,7 @@ describe('MerkClient', () => {
       const c = new MerkClient('my-key', 'https://custom.api.com');
       mockFetch.mockResolvedValue(mockResponse({}));
       await c.subscriptionInfo();
+      expect(lookup).toHaveBeenCalledWith('custom.api.com', { all: true });
       expect(mockFetch).toHaveBeenCalledWith(
         expect.stringContaining('https://custom.api.com'),
         expect.any(Object),

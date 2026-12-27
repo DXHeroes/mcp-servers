@@ -15,12 +15,15 @@ only that component's image:
 
 - `ghcr.io/dxheroes/mcp-abra-flexi`
 - `ghcr.io/dxheroes/mcp-byzdata`
+- `ghcr.io/dxheroes/mcp-cnb`
 - `ghcr.io/dxheroes/mcp-fakturoid`
+- `ghcr.io/dxheroes/mcp-fio`
 - `ghcr.io/dxheroes/mcp-gemini-decisions`
 - `ghcr.io/dxheroes/mcp-gemini-deep-research`
 - `ghcr.io/dxheroes/mcp-merk`
 - `ghcr.io/dxheroes/mcp-postgres`
 - `ghcr.io/dxheroes/mcp-toggl`
+- `ghcr.io/dxheroes/mcp-vies`
 - `ghcr.io/dxheroes/mcp-google`
 - `ghcr.io/dxheroes/mcp-outlook`
 - `ghcr.io/dxheroes/mcp-microsoft-teams`

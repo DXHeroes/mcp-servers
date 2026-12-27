@@ -417,7 +417,7 @@ export function buildTogglToolDefs(c: TogglClient): ToolDef[] {
     {
       name: 'toggl_report_weekly',
       description:
-        'Get a weekly report of time entries. Each row carries an unlabelled `seconds` array — Toggl returns no dates with it and offers no parameter to anchor it, so do not assume which day an element belongs to. When per-day totals must be attributed to specific dates, use toggl_report_detailed and group the returned entries by their own timestamps.',
+        'Get a weekly report of time entries. Each row keeps its original seconds array. The connector adds days (an array of { date, seconds } pairs) only when the range is valid and seconds has exactly one value per calendar day, inclusive of both endpoints. Dates use YYYY-MM-DD. If days is missing, use toggl_report_detailed for dated entries.',
       inputSchema: ReportWeeklySchema,
       annotations: READ_ONLY_TOOL,
       handler: (args) => c.reportWeekly(args as z.infer<typeof ReportWeeklySchema>),

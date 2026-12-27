@@ -34,6 +34,34 @@ export { buildErrorHint, type ErrorHintContext, type TaskReference } from './cli
 export type { TogglClientOptions } from './client.http.js';
 export { __resetTogglPacingForTests } from './client.pacing.js';
 
+const DAY_MS = 86_400_000;
+
+function calendarDay(value: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return Number.NaN;
+  const timestamp = Date.parse(value);
+  // Date.parse normalizes some impossible dates into the next month.
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value
+    ? timestamp
+    : Number.NaN;
+}
+
+function labelWeeklyRows(rows: unknown, from: string, to: string): unknown {
+  if (!Array.isArray(rows)) return rows;
+  const start = calendarDay(from);
+  const end = calendarDay(to);
+  if (!(start <= end)) return rows;
+  // Date-only ISO strings use UTC midnight, including across local DST changes.
+  const length = (end - start) / DAY_MS + 1;
+  return rows.map((row) => {
+    if (!Array.isArray(row?.seconds) || row.seconds.length !== length) return row;
+    const days = row.seconds.map((seconds: unknown, index: number) => ({
+      date: new Date(start + index * DAY_MS).toISOString().slice(0, 10),
+      seconds,
+    }));
+    return { ...row, days };
+  });
+}
+
 /**
  * The Toggl client: every endpoint this package speaks, on one object.
  *
@@ -87,7 +115,8 @@ export class TogglClient extends TogglTrackClient {
     billable?: boolean;
   }): Promise<unknown> {
     const { workspace_id, ...body } = params;
-    return this.report(`/workspace/${workspace_id}/weekly/time_entries`, body);
+    const rows = await this.report(`/workspace/${workspace_id}/weekly/time_entries`, body);
+    return labelWeeklyRows(rows, body.start_date, body.end_date);
   }
 
   async reportProjectSummary(params: {

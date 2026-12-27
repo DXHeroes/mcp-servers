@@ -5,6 +5,10 @@ service, and an optional trusted polyglot bundle. The normal deployment is one c
 server. The bundle is for administrator-reviewed projects that deliberately share one container
 security boundary.
 
+**Before running tests:** `bun run check` and `bun run test` can create and drop PostgreSQL
+databases on an automatically detected server. [Choose a disposable server or an unused
+loopback port](connectors/postgres/README.md#integration-tests) first.
+
 ## Claude marketplace
 
 Install the public marketplace and its `create`, `add`, and `deploy` skills:
@@ -28,12 +32,15 @@ An ordinary REST API is not MCP; import its OpenAPI description in Local MCP Gat
 | --- | --- | --- |
 | Abra Flexi | `ghcr.io/dxheroes/mcp-abra-flexi` | Czech ERP and accounting |
 | ByzData | `ghcr.io/dxheroes/mcp-byzdata` | Czech public company data |
+| [Czech National Bank](connectors/cnb/README.md) | `ghcr.io/dxheroes/mcp-cnb` | Daily exchange rates and conversion to CZK |
 | Fakturoid | `ghcr.io/dxheroes/mcp-fakturoid` | Invoicing and expenses |
+| [Fio banka](connectors/fio/README.md) | `ghcr.io/dxheroes/mcp-fio` | Read balances and transactions by date range or statement number |
 | Gemini Decisions | `ghcr.io/dxheroes/mcp-gemini-decisions` | Evaluate yes/no, choice and score questions over shared text and media |
 | Gemini Deep Research | `ghcr.io/dxheroes/mcp-gemini-deep-research` | Long-running cited research |
 | Merk | `ghcr.io/dxheroes/mcp-merk` | Czech and Slovak company intelligence |
 | PostgreSQL | `ghcr.io/dxheroes/mcp-postgres` | Bounded read and explicit write SQL tools |
 | Toggl Track | `ghcr.io/dxheroes/mcp-toggl` | Time tracking and reports |
+| [VIES](connectors/vies/README.md) | `ghcr.io/dxheroes/mcp-vies` | Check one VAT number with the European Commission |
 | Google Tasks | `ghcr.io/dxheroes/mcp-google:v0.1.1` | Per-user OAuth task lists and tasks at `/tasks/mcp` |
 | Google Contacts / Directory | `ghcr.io/dxheroes/mcp-google:v0.1.1` | Contact read/write at `/contacts/mcp`, Workspace-only search at `/directory/mcp` |
 | Outlook | `ghcr.io/dxheroes/mcp-outlook:v0.1.1` | Personal/work mail at `/mail/mcp`, calendar at `/calendar/mcp` |

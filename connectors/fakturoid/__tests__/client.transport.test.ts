@@ -190,6 +190,7 @@ describe('FakturoidClient', () => {
       // private ranges. Seeing the resolver called for the API host is what
       // proves the request went through it rather than through bare fetch.
       expect(vi.mocked(lookup)).toHaveBeenCalledWith('app.fakturoid.cz', { all: true });
+      expect(lookup).toHaveBeenCalledTimes(2); // Token exchange and account request.
     });
 
     it('follows redirects manually rather than letting fetch do it', async () => {

@@ -31,9 +31,12 @@ DATABASE = "host=db port=5432 dbname=postgres user=postgres password=synthetic-l
 CREDENTIALS = {
     "abra-flexi": "https://203.0.113.10/c/fixture|fixture:synthetic",
     "byzdata": "",
+    "cnb": "",
     "fakturoid": "fixture:client:synthetic",
+    "fio": "f" * 64,
     "postgres": DATABASE,
     "toggl": "synthetic_tls_fixture",
+    "vies": "",
 }
 
 
