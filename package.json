@@ -18,7 +18,9 @@
   "overrides": {
     "zod": "4.6.7",
     "@hono/node-server": "2.1.6",
-    "hono": "4.13.16",
+    "hono": "4.13.28",
+    "cross-spawn": "7.1.2",
+    "vite": "8.3.8",
     "ws": "8.23.1",
     "css-what": "8.1.0",
     "domutils": "4.1.2",
@@ -49,6 +51,6 @@
     "@biomejs/biome": "2.5.11",
     "@types/node": "26.4.0",
     "typescript": "5.9.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }

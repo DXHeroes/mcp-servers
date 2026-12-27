@@ -24,7 +24,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.test.json"
   },
   "devDependencies": {
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "private": true,
   "description": "Bounded UTF-8 response reading and exact JSON number parsing"

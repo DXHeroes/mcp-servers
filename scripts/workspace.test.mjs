@@ -1,12 +1,33 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 
 const root = join(import.meta.dirname, '..');
 const read = (file) => JSON.parse(readFileSync(join(root, file), 'utf8'));
+
+function sourceMapResolution() {
+  const vitest = createRequire(import.meta.resolve('vitest'));
+  const vite = createRequire(vitest.resolve('vite'));
+  const postcss = createRequire(vite.resolve('postcss'));
+  const range = postcss('postcss/package.json').dependencies['source-map-js'];
+  const { version } = postcss('source-map-js/package.json');
+  return { range, version };
+}
+
+test('PostCSS under Vite resolves a compatible source-map-js', () => {
+  const { range, version } = sourceMapResolution();
+  const check = spawnSync(
+    'bun',
+    ['-e', 'console.log(Bun.semver.satisfies(...process.argv.slice(1)))', '--', version, range],
+    { encoding: 'utf8', timeout: 4000 },
+  );
+  assert.equal(check.status, 0, check.stderr);
+  assert.equal(check.stdout.trim(), 'true', `PostCSS requires ${range}, found ${version}`);
+});
 
 test('Bun selects all projects including OAuth and excludes standalone CRM', () => {
   const pkg = read('package.json');
@@ -15,7 +36,9 @@ test('Bun selects all projects including OAuth and excludes standalone CRM', () 
   assert.deepEqual(pkg.overrides, {
     zod: '4.6.7',
     '@hono/node-server': '2.1.6',
-    hono: '4.13.16',
+    hono: '4.13.28',
+    'cross-spawn': '7.1.2',
+    vite: '8.3.8',
     ws: '8.23.1',
     'css-what': '8.1.0',
     domutils: '4.1.2',
@@ -31,7 +54,8 @@ test('Bun selects all projects including OAuth and excludes standalone CRM', () 
   assert.deepEqual(crm.overrides, {
     esbuild: '0.28.1',
     '@hono/node-server': '2.1.6',
-    hono: '4.13.16',
+    hono: '4.13.28',
+    'cross-spawn': '7.1.2',
     zod: '4.6.7',
   });
   const refs = read('tsconfig.json').references;
@@ -78,8 +102,19 @@ test('Bun selects all projects including OAuth and excludes standalone CRM', () 
     assert.deepEqual(lock.trustedDependencies, []);
     assert.deepEqual(lock.overrides, manifest.overrides);
     assert.deepEqual(lock.patchedDependencies, manifest.patchedDependencies);
-    for (const [name, version] of Object.entries(manifest.overrides))
-      assert.equal(lock.packages[name][0], `${name}@${version}`);
+    const pins = { ...manifest.overrides };
+    if (manifest.devDependencies.vitest) {
+      pins.vitest = manifest.devDependencies.vitest;
+      pins['@vitest/mocker'] = pins.vitest;
+      pins['source-map-js'] = sourceMapResolution().version;
+    }
+    for (const [name, version] of Object.entries(pins)) {
+      const expected = `${name}@${version}`;
+      assert.equal(lock.packages[name][0], expected);
+      for (const [key, [id]] of Object.entries(lock.packages)) {
+        if (id.startsWith(`${name}@`)) assert.equal(id, expected, `${prefix}${key}`);
+      }
+    }
   }
 });
 
