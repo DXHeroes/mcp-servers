@@ -6,9 +6,42 @@
  */
 
 import './mock-dns.js';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { toolInputJsonSchema } from '@dxheroes/mcp-kit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MerkClient } from '../src/client.js';
 import { beginClientTest, endClientTest, mockFetch, mockResponse } from './client.helpers.js';
+import { createInitializedServer } from './server.helpers.js';
+
+describe('merk_search_companies', () => {
+  afterEach(endClientTest);
+
+  it.each([
+    [{ country_code: 'sk' }, 'sk'],
+    [{ country: 'cz', country_code: 'sk' }, 'cz'],
+    [{ country: 'sk', country_code: 'cz' }, 'sk'],
+    [{}, 'cz'],
+  ] as const)('routes %j to /search/%s/ after input validation', async (args, country) => {
+    vi.stubGlobal('fetch', mockFetch.mockReset().mockResolvedValue(mockResponse({ results: [] })));
+    const server = await createInitializedServer();
+    await server.callTool('merk_search_companies', { ...args, filters: { industry: ['01'] } });
+    expect(mockFetch).toHaveBeenCalledExactlyOnceWith(
+      `https://api.merk.cz/search/${country}/`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ industry: ['01'] }) }),
+    );
+  });
+
+  it('lets clients pass country_code without pre-filling country', async () => {
+    const server = await createInitializedServer();
+    const tools = await server.listTools();
+    const search = tools.find((tool) => tool.name === 'merk_search_companies');
+    const schema = toolInputJsonSchema(search?.inputSchema);
+    expect(schema).toMatchObject({
+      type: 'object',
+      properties: { country: { enum: ['cz', 'sk'] }, country_code: { enum: ['cz', 'sk'] } },
+    });
+    expect(schema).not.toHaveProperty('properties.country.default');
+  });
+});
 
 describe('MerkClient', () => {
   let client: MerkClient;
@@ -85,6 +118,19 @@ describe('MerkClient', () => {
   });
 
   describe('searchCompanies', () => {
+    it.each(['cz', 'sk'] as const)('sends JSON for a query-only %s search', async (country) => {
+      mockFetch.mockResolvedValue(mockResponse({ results: [] }));
+      await client.searchCompanies({ country, query: 'A & B' });
+      expect(mockFetch).toHaveBeenCalledExactlyOnceWith(
+        `https://api.merk.cz/search/${country}/?query=A+%26+B`,
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+          body: '{}',
+        }),
+      );
+    });
+
     it('should call POST /search/cz/ for Czech companies', async () => {
       mockFetch.mockResolvedValue(mockResponse({ results: [] }));
       await client.searchCompanies({ country: 'cz', filters: { name: 'Test' } });

@@ -144,7 +144,7 @@
       "fakturoid_list_inventory_items": "d2e0d47c5ce7d96f221f4baa671a0ccea166c3578818c7e23eaa1643044d6e66",
       "fakturoid_list_inventory_moves": "ba63327eeb16982e041ee8345b04a547dc272abece246cbf6670dbbd29084cf1",
       "fakturoid_list_invoices": "eca0ee3eadcc7ddc03ff898fa361f946b6570862f76a34381e9ffb7ce1a2116d",
-      "fakturoid_list_number_formats": "af708f9bbff72aa643ece188fe3ae97445e5bb05cf5954e1dd78d73c9ecc1280",
+      "fakturoid_list_number_formats": "9d0fc3ba2342e2648629f5129cf8749aea762383af581108686ea6a70a18c7e1",
       "fakturoid_list_recurring_generators": "39bc01c26890638beab41d3be274cce7828cf263079fc94c2f58b0704d05b64b",
       "fakturoid_list_subjects": "251d752cea1d21eeed6876bea37d0dd500f7db44c222628069519c6f2d87d612",
       "fakturoid_list_tags": "a3807c1d72446606a343d2f8502458757ba906b37880eba759a529c8e9cda648",
@@ -227,7 +227,7 @@
       "merk_relations_person": "d6d9b0bf4b5ec41534a060d4d5b6127c71b55095e9a9b7faccf8572c379c48f7",
       "merk_relations_search_person": "30fe8aac898ce3aa52a73e5310d6fa96ddf7d0eb2d6150c5bd2c8fbfc8e83be0",
       "merk_relations_shortest_path": "1f0c038d4796cb4ddd700cf9c16b12b90975293879a44b93c62f63bd7e30f510",
-      "merk_search_companies": "a0934ddb0f13151be5b9956abfe673764e708cb6f062d2b478fa829b894cd3c0",
+      "merk_search_companies": "a80e5bcfb9bda15f80d9359ddf9eee10fdd0a7fe77c675e69cc0ec93028963a4",
       "merk_subscription_info": "98b55c222364bcfb0f14770c3ea29d735cdd0aaffd3fcebb8dca2f89cc72dddf",
       "merk_updated_companies": "000a8d7e48f82f1fb5a77a017dd054427e6ea74a9da54ad93e6d6408814cb525",
       "merk_vokativ": "809ed2ee6f29351fc67db20d2abe161845268a082f77ea4edb48ba3b13d83278"

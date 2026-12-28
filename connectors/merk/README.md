@@ -29,6 +29,10 @@ All tools are read-only; no resources or prompts are exposed:
   `merk_relations_search_person`, `merk_relations_shortest_path`.
 - Reference/account: `merk_enums`, `merk_subscription_info`, `merk_vokativ`.
 
+`merk_search_companies` accepts `country` (`cz` or `sk`) and the legacy alias `country_code`.
+For Slovak results, use `{"country":"sk","query":"Example"}`. If you send both fields,
+`country` takes precedence. If you omit both, the search uses `cz`.
+
 ## Limits and troubleshooting
 
 Tool calls have a 20-second deadline. A timeout returns an error and leaves the requested information unknown.

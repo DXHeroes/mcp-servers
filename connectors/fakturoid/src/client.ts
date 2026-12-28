@@ -452,7 +452,7 @@ export class FakturoidClient {
   // ── Number Formats ──────────────────────────────────────────────────
 
   async listNumberFormats(): Promise<unknown> {
-    return this.request('GET', 'number_formats.json');
+    return this.request('GET', 'number_formats/invoices.json');
   }
 
   // ── Tags ─────────────────────────────────────────────────────────────

@@ -49,8 +49,8 @@ export const SuggestSchema = z
 
 export const SearchCompaniesSchema = z
   .object({
-    country: CountryCodeSchema.default('cz').describe(
-      'Country: cz (Czech Republic) or sk (Slovakia)',
+    country: CountryCodeSchema.optional().describe(
+      'Country: cz (Czech Republic) or sk (Slovakia). Defaults to cz if both country fields are omitted.',
     ),
     country_code: CountryCodeSchema.optional().describe('Compatibility alias for country'),
     query: z.string().optional().describe('Full-text company name search'),
@@ -108,7 +108,9 @@ export const SearchCompaniesSchema = z
       .describe('Maximum active job ads'),
     categories: z.array(z.number().int()).optional().describe('Category filters'),
   })
-  .passthrough();
+  .passthrough()
+  // A field-level default would override a caller that supplies only country_code.
+  .transform((args) => ({ ...args, country: args.country ?? args.country_code ?? 'cz' }));
 
 export const RegnoSchema = z.object({
   regno: z.string().min(1).describe('Company registration number (IČO)'),

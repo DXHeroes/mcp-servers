@@ -297,12 +297,8 @@ export class MerkClient {
       ...bodyFields,
     };
 
-    return this.request(
-      'POST',
-      `/search/${resolvedCountry}/`,
-      queryParams,
-      Object.keys(body).length > 0 ? body : undefined,
-    );
+    // Both search endpoints require a JSON object even when all filters are in the URL.
+    return this.request('POST', `/search/${resolvedCountry}/`, queryParams, body);
   }
 
   async financialStatements(params: { regno: string; country_code?: string }): Promise<unknown> {
