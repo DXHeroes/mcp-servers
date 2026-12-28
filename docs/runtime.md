@@ -82,18 +82,27 @@ Never expose a connector bearer token over an untrusted plaintext network.
 
 `bun run check` includes SDK tests over HTTP and stdio. For the separate CI image suite,
 start Docker with Buildx and run `bun run check:images` from the root. You also need Python 3
-and OpenSSL. The suite creates its own PostgreSQL database and local HTTPS service for Toggl.
-It uses synthetic credentials and needs no provider accounts or host database.
+and OpenSSL. The suite creates its own PostgreSQL database and a [local HTTPS server](../scripts/smoke-provider.mjs)
+for Toggl, Fio, CNB and VIES. It uses synthetic credentials and needs no provider accounts
+or host database. Only the relay publishes a port, on `127.0.0.1`.
 
 The suite builds and starts each connector image. SDK clients check every HTTP route with
 `2025-11-25` and `2026-07-28`, including each OAuth service. Connectors without OAuth also
 run over stdio. Missing images or routes, empty tool lists and tool names that differ from
 `fixtures/image-tools.json` fail the check.
 
+The [finance client](../scripts/finance-smoke.mjs) makes 56 additional tool calls on the
+same images: 12 for Fio, 19 for CNB and 25 for VIES. It uses both HTTP protocol versions
+and launches a separate stdio container on the internal network. Two requests hit Fio's
+cooldown, so only 54 requests should reach the local HTTPS server. The suite checks exact
+amounts, shared and personal tokens, decompressed size limits, duplicate JSON keys, redirects and
+three 20-second deadlines. Each stalled connection must close while its connector is running.
+
 The suite runs `SELECT 42`, calls `toggl_me` and checks that Toggl rejects an untrusted
 certificate. It also tests catalog manifest reload and recovery, the [bundle](bundle.md)
 and the CRM image with a file secret. Set `MCP_CONTAINER_RECEIPT` to a file path to save
-connector image IDs and results. The suite cleans up its temporary resources on success
+connector image IDs, route checks, call counts by transport and provider events. The suite
+checks those events against each expected request and cancellation. It cleans up on success
 or failure and publishes no images.
 
 The optional [trusted polyglot bundle](bundle.md) supervises prepared Node/Python

@@ -24,7 +24,47 @@ function verifyInventory(inventory, fixture) {
   }
 }
 
-export function verifyCoverage({ inventory, images, checks, expected: fixture = expected }) {
+// Compare what the clients completed with what reached the HTTPS fixture.
+// The two Fio cooldown errors must never reach it, even as duplicate requests.
+function verifyFinance(images, finance, events) {
+  const required = {};
+  for (const [id, legacy, modern, stdio] of [
+    ['fio', 4, 6, 2],
+    ['cnb', 6, 7, 6],
+    ['vies', 8, 9, 8],
+  ]) {
+    assert.ok(images[id], id);
+    required[id] = {
+      http: images[id],
+      stdio: images[id],
+      calls: { '2025-11-25': legacy, '2026-07-28': modern, stdio },
+    };
+  }
+  assert.deepEqual(finance, required);
+  const expectedEvents = [
+    'ready',
+    'fio-period',
+    'fio-statement',
+    'fio-personal',
+    'fio-redirect',
+    'fio-strong-auth',
+    'fio-limit',
+    'fio-oversize',
+    'fio-duplicate-period',
+    'fio-duplicate-statement',
+    ...['fio', 'cnb', 'vies'].flatMap((id) => [`${id}-stall`, `${id}-closed`]),
+  ];
+  for (const [id, cases] of [
+    ['cnb', ['03', '04', '05', '05', '07', '08']],
+    ['vies', ['100', '200', '301', '600', '00111', '00112', '00113', '998']],
+  ]) {
+    for (const key of cases) expectedEvents.push(...Array(3).fill(`${id}-${key}`));
+  }
+  assert.ok(Array.isArray(events));
+  assert.deepEqual(events.toSorted(), expectedEvents.sort());
+}
+
+export function verifyCoverage({ inventory, images, checks, finance, events }, fixture = expected) {
   verifyInventory(inventory, fixture);
   assert.deepEqual(Object.keys(images).sort(), Object.keys(inventory).sort());
   assert.equal(new Set(Object.values(images)).size, Object.keys(images).length);
@@ -40,6 +80,7 @@ export function verifyCoverage({ inventory, images, checks, expected: fixture = 
   const key = ({ route, protocol }) => `${route}:${protocol}`;
   const compare = (a, b) => key(a).localeCompare(key(b));
   assert.deepEqual(checks.toSorted(compare), required.sort(compare));
+  verifyFinance(images, finance, events);
 }
 
 async function inventory() {

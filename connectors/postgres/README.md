@@ -16,6 +16,33 @@ The role must be able to connect to `postgres`, create and drop test databases a
 their sessions. Cleanup can also force-drop `mcp_postgres_pkg_test` regardless of age and
 matching `mcp_postgres_pkg_test_<timestamp>_<pid>_<suffix>` databases at least six hours old.
 
+CI runs `bun run check` on pull requests and `main` with a disposable PostgreSQL 17 service.
+Docker assigns a random port on `127.0.0.1`. One test checks how the connector handles the
+password `postgres` and skips other passwords.
+
+To run the same checks locally, install the workspace dependencies first. Run this block from
+the repository root with a local Docker daemon. The subshell removes the container on exit.
+
+```sh
+sh -eu <<'SH'
+db=$(docker run -d --tmpfs /var/lib/postgresql/data:rw,size=512m \
+  -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=postgres \
+  postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325)
+trap 'docker rm -fv "$db" >/dev/null' EXIT
+address=$(docker port "$db" 5432/tcp)
+case "$address" in 127.0.0.1:*) ;; *) exit 1 ;; esac
+tries=0
+until docker exec "$db" pg_isready -t 1 -h 127.0.0.1 -U postgres -d postgres; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 15 ] || exit 1
+  sleep 1
+done
+export POSTGRES_TEST_HOST=127.0.0.1 POSTGRES_TEST_PORT="${address##*:}"
+export POSTGRES_TEST_USER=postgres POSTGRES_TEST_PASSWORD=postgres POSTGRES_TEST_REQUIRED=true
+bun run check
+SH
+```
+
 Any nonempty `POSTGRES_TEST_REQUIRED` value (even `false`) fails the suite if no server
 passes the probe. Unsetting it only allows a skip when the probe fails. To run without
 a database, first verify that the loopback port below is unused, then set these variables

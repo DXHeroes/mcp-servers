@@ -61,6 +61,9 @@ provider admission or authorize public commercial use of the internal Slack pilo
 ## Local quickstart
 
 Use Bun 1.5.0 to install dependencies and run scripts. Node.js 22 runs the servers and Vitest.
+Before running tests, [choose a disposable PostgreSQL server or an unused loopback
+port](connectors/postgres/README.md#integration-tests). The tests can create and drop databases
+on a server they detect automatically.
 From the repository root:
 
 ```sh

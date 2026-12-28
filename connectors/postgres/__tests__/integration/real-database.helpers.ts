@@ -17,16 +17,14 @@
  *
  * **It never mocks `pg`.** The real driver, the real wire protocol.
  *
- * `bun run test` skips this suite when no database is reachable. The CI job
- * for `bun run check` has no service containers. The separate image suite
- * starts its own PostgreSQL container. This helper probes reachability
+ * Local runs can skip this suite when no database is reachable. PR and main
+ * CI require the job's disposable database. The separate image suite starts
+ * its own PostgreSQL container. This helper probes reachability
  * once at module load with a short timeout; `POSTGRES_TEST_HOST` (plus
  * `_PORT`/`_USER`/`_PASSWORD`) overrides where to look.
  *
- * **It never touches another database.** It creates, and drops, one database of
- * its own; the maintenance database is used only to create/drop that one and to
- * prove two clients with different credentials do not leak parsers into each
- * other. Nothing else on the server is read or written.
+ * Use a disposable server: in addition to its own database each file can
+ * remove leftovers from earlier runs (see `classifyForSweep` below).
  */
 import { connect } from 'node:net';
 import pg from 'pg';
@@ -146,8 +144,7 @@ const HOST_CANDIDATES =
     : ['host.docker.internal', 'localhost'];
 
 /**
- * Short on purpose: this cost is paid by every `bun run test` run on a machine
- * without a database, CI included, before anything is skipped.
+ * Keep the probe short for local runs without a database.
  */
 const PROBE_TIMEOUT_MS = 2_000;
 /** Budget for the startup exchange once the port is known to be open. */
@@ -246,8 +243,7 @@ async function findServer(): Promise<string | null> {
       await withTimeout(client.validateCredential(), HANDSHAKE_TIMEOUT_MS);
       return host;
     } catch {
-      // An open port that is not a PostgreSQL we can log into is not a failure
-      // of this package; try the next candidate, then skip.
+      // Try the next candidate. The caller decides whether to fail or skip.
     }
   }
   return null;
