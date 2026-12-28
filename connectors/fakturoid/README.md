@@ -43,6 +43,10 @@ No resources or prompts are exposed. Tools are grouped below:
   `fakturoid_get_recurring_generator`, `fakturoid_list_events`, `fakturoid_list_todos`,
   `fakturoid_toggle_todo`.
 
+`fakturoid_list_number_formats` returns the account's
+[unarchived invoice number formats](https://www.fakturoid.cz/api/v3/number-formats).
+The list excludes expense number formats.
+
 List/get/search tools are read-only. Create, update, action, send, payment, toggle and delete tools
 mutate accounting data; irreversible deletes and overwrites are annotated destructive and should
 require approval.

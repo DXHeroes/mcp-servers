@@ -330,6 +330,27 @@ describe('FakturoidClient', () => {
     });
   });
 
+  describe('listNumberFormats', () => {
+    it('gets the invoice number formats for the configured account', async () => {
+      const formats = [
+        {
+          id: 31,
+          format: '#yyyy#-#dddd#',
+          preview: '2023-0001, 2023-0002, ..., 2023-9999',
+          default: true,
+          created_at: '2023-11-06T13:01:40.816+01:00',
+          updated_at: '2023-11-06T13:01:40.816+01:00',
+        },
+      ];
+      mockTokenAndResponse(formats);
+      expect(await client.listNumberFormats()).toEqual(formats);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
+      expect(init.method).toBe('GET');
+      expect(callUrl).toBe(url('number_formats/invoices.json'));
+    });
+  });
+
   describe('listTags', () => {
     it('GET tags.json', async () => {
       mockTokenAndResponse([]);

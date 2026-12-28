@@ -266,7 +266,7 @@ export function buildExpenseToolDefs(c: FakturoidClient): ToolDef[] {
     // ── Number Formats ────────────────────────────────────────────
     {
       name: 'fakturoid_list_number_formats',
-      description: 'List all available number formats for invoices and expenses.',
+      description: 'List unarchived number formats available when creating an invoice.',
       inputSchema: EmptySchema,
       annotations: READ_ONLY_TOOL,
       handler: () => c.listNumberFormats(),
