@@ -109,6 +109,9 @@ Use `summaryOnly: true` without `limit` or `cursor` for balances and count alone
 Otherwise the default is 50 transactions in bank order (`limit`: 1–100).
 If `hasMore` is true, repeat the selection after 30 seconds with the returned
 `nextCursor` as `cursor`. Each call downloads and validates the whole statement.
+If two transactions share a numeric ID, both tools return `INVALID_RESPONSE`
+without balances or transactions, even for summaries or duplicates outside the
+requested page. Leading zeros do not distinguish IDs.
 The connector keeps no statement cache. If the selection, visible data, order or
 cursor position changes, `STALE_CURSOR` tells you to discard all previous pages.
 Wait 30 seconds, then restart without a cursor. `retryable: false` means you
