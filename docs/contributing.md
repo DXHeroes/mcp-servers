@@ -6,7 +6,9 @@ Use Bun 1.5.0 for installs and scripts. Node.js 22 runs the servers and Vitest.
 databases on an automatically detected server. [Choose a disposable server or an unused
 loopback port](../connectors/postgres/README.md#integration-tests) first.
 
-From the repository root, run the same checks as pull-request CI:
+Pull-request CI requires its own disposable PostgreSQL service. To run the full suite locally,
+configure a disposable server as described above and set `POSTGRES_TEST_REQUIRED=true`.
+Then run these commands from the repository root:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts

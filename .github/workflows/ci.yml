@@ -13,6 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          # The password-handling test exercises this specific synthetic value.
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - '127.0.0.1::5432'
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d postgres"
+          --health-interval 2s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,6 +38,12 @@ jobs:
           package-manager-cache: false
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run check
+        env:
+          POSTGRES_TEST_REQUIRED: 'true'
+          POSTGRES_TEST_HOST: 127.0.0.1
+          POSTGRES_TEST_PORT: ${{ job.services.postgres.ports['5432'] }}
+          POSTGRES_TEST_USER: postgres
+          POSTGRES_TEST_PASSWORD: postgres
 
   image-build:
     runs-on: ubuntu-latest

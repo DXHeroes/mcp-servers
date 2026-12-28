@@ -135,6 +135,25 @@ test('all workflows install pinned Bun and keep Node 22', () => {
   }
 });
 
+test('CI requires its disposable loopback database for the full workspace check', () => {
+  const { parse } = createRequire(join(root, 'packages/catalog/package.json'))('yaml');
+  const workflow = parse(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'));
+  const job = workflow.jobs.check;
+  const step = job.steps.find(({ run }) => run === 'bun run check');
+  assert.ok(step);
+  const env = { ...workflow.env, ...job.env, ...step.env };
+  assert.equal(env.POSTGRES_TEST_REQUIRED, 'true', 'CI must fail when PostgreSQL is unavailable');
+  assert.equal(env.POSTGRES_TEST_HOST, '127.0.0.1');
+  const db = job.services.postgres;
+  assert.match(db.image, /^postgres:17-alpine@sha256:[a-f0-9]{64}$/);
+  assert.deepEqual(db.ports, ['127.0.0.1::5432']);
+  assert.equal(env.POSTGRES_TEST_PORT, `\${{ job.services.postgres.ports['5432'] }}`);
+  assert.equal(env.POSTGRES_TEST_USER, db.env.POSTGRES_USER ?? 'postgres');
+  assert.equal(env.POSTGRES_TEST_PASSWORD, db.env.POSTGRES_PASSWORD);
+  // The single-character-class password case skips other values.
+  assert.equal(env.POSTGRES_TEST_PASSWORD, 'postgres');
+});
+
 function fixture(t) {
   const cwd = mkdtempSync(join(root, '.workspace-test-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));

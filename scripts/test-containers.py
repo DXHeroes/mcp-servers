@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """One isolated Docker acceptance run. Only the forwarding socket sees a host port."""
 
+import base64
 import json
 import os
 import pathlib
@@ -33,14 +34,27 @@ CREDENTIALS = {
     "byzdata": "",
     "cnb": "",
     "fakturoid": "fixture:client:synthetic",
-    "fio": "f" * 64,
+    "fio": "",  # Use a file for the shared credential.
     "postgres": DATABASE,
     "toggl": "synthetic_tls_fixture",
     "vies": "",
 }
+FINANCE = {"fio": "fioapi.fio.cz", "cnb": "api.cnb.cz", "vies": "ec.europa.eu"}
+TLS_HOSTS = {"toggl": "api.track.toggl.com", **FINANCE}
+MARKERS = [
+    "never_return_this", "fixture_fio_account", "fixture_fio_note", "synthetic-service",
+    "fioapi.fio.cz/v1/rest/",
+    *(key * 64 for key in "ABCDEFGHI"),
+    *(base64.urlsafe_b64encode((key * 64).encode()).decode().rstrip("=") for key in "ABCDEFGHI"),
+]
 
 
-def run(args, timeout=30, cwd=ROOT, **kwargs):
+def check_markers(*streams):
+    if any(marker in stream for stream in streams for marker in MARKERS):
+        raise RuntimeError("Private fixture data in test output")
+
+
+def run(args, timeout=30, cwd=ROOT, check_output=False, **kwargs):
     with subprocess.Popen(
         args,
         cwd=cwd,
@@ -56,6 +70,8 @@ def run(args, timeout=30, cwd=ROOT, **kwargs):
             if child.poll() is None:
                 os.killpg(child.pid, signal.SIGKILL)
             raise
+        if check_output:
+            check_markers(out, err)
         if child.returncode:
             raise RuntimeError(f"{args[0]} failed: {err[-4000:]} {out[-1000:]}")
         return out.strip()
@@ -96,8 +112,10 @@ def start(stack, suffix, *args, network=PREFIX, interactive=False):
     return name
 
 
-def inspect(name):
+def inspect(name, isolated=False):
     info = json.loads(docker("inspect", name))[0]
+    if isolated and set(info["NetworkSettings"]["Networks"]) != {PREFIX}:
+        raise RuntimeError("Expected only the internal test network")
     if (
         info["Config"]["User"] != "12345:12345"
         or not info["HostConfig"]["ReadonlyRootfs"]
@@ -148,88 +166,50 @@ def fixtures(stack, p):
         "-c",
         "until pg_isready -h 127.0.0.1 -U postgres; do sleep 0.2; done",
     )
-    # Start with private files even when CI uses a permissive umask.
-    for name in ("server.mjs", "server.crt", "ca.crt"):
-        (p / name).touch(mode=0o600)
-    run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-keyout",
-            str(p.parent / "ca.key"),
-            "-out",
-            str(p / "ca.crt"),
-            "-days",
-            "1",
-            "-subj",
-            "/CN=Synthetic MCP smoke CA",
-        ]
+    return port, tls_fixture(stack, p)
+
+
+def tls_fixture(stack, p):
+    def openssl(*args):
+        run(["openssl", *args], cwd=p)
+
+    # Keep the CA key outside the only directory shared with the provider.
+    openssl(
+        "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+        "-keyout", "../ca.key", "-out", "ca.crt", "-subj", "/CN=Synthetic MCP smoke CA",
     )
-    run(
-        [
-            "openssl",
-            "req",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-keyout",
-            str(p / "server.key"),
-            "-out",
-            str(p.parent / "server.csr"),
-            "-subj",
-            "/CN=api.track.toggl.com",
-        ]
+    openssl(
+        "req", "-newkey", "rsa:2048", "-nodes", "-keyout", "server.key",
+        "-out", "../server.csr", "-subj", "/CN=fixture",
     )
-    (p.parent / "ext.cnf").write_text("subjectAltName=DNS:api.track.toggl.com\n")
-    run(
-        [
-            "openssl",
-            "x509",
-            "-req",
-            "-in",
-            str(p.parent / "server.csr"),
-            "-CA",
-            str(p / "ca.crt"),
-            "-CAkey",
-            str(p.parent / "ca.key"),
-            "-CAcreateserial",
-            "-CAserial",
-            str(p.parent / "ca.srl"),
-            "-out",
-            str(p / "server.crt"),
-            "-days",
-            "1",
-            "-extfile",
-            str(p.parent / "ext.cnf"),
-        ]
+    names = ",".join("DNS:" + host for host in TLS_HOSTS.values())
+    (p.parent / "ext.cnf").write_text(f"subjectAltName={names}\n")
+    openssl(
+        "x509", "-req", "-in", "../server.csr", "-CA", "ca.crt", "-CAkey", "../ca.key",
+        "-CAcreateserial", "-CAserial", "../ca.srl", "-out", "server.crt",
+        "-days", "1", "-extfile", "../ext.cnf",
     )
-    (
-        p / "server.mjs"
-    ).write_text("""import https from 'node:https';import fs from 'node:fs';
-const expected='Basic '+Buffer.from('synthetic_tls_fixture:api_token').toString('base64');
-https.createServer({key:fs.readFileSync('/fixture/server.key'),cert:fs.readFileSync('/fixture/server.crt')},(req,res)=>{
- const ok=req.url==='/api/v9/me' && req.headers.authorization===expected && !req.headers['x-mcp-upstream-credential'] && !req.headers['x-mcp-credential-mode'];
- res.writeHead(ok?200:401,{'content-type':'application/json'});res.end(JSON.stringify(ok?{id:42,fullname:'Synthetic TLS identity'}:{error:'rejected'}));
-}).listen(443,'0.0.0.0');""")
-    for name in ("server.mjs", "server.key", "server.crt", "ca.crt"):
+    rates = "cnb-2025-01-03.json.txt"
+    shutil.copyfile(ROOT / "scripts/smoke-provider.mjs", p / "server.mjs")
+    shutil.copyfile(ROOT / "fixtures" / rates, p / rates)
+    sample = p.parent / "fio-token"
+    sample.write_text("A" * 64 + "\n")
+    sample.chmod(0o644)
+    files = ("server.mjs", "server.key", "server.crt", "ca.crt", rates)
+    for name in files:
         (p / name).chmod(0o644)
     # Check Unix modes before Docker Desktop can mask missing access for UID 12345.
-    expected = {p: 0o711, p.parent / "catalog": 0o711, p.parent / "ca.key": 0o600}
-    for name in ("server.mjs", "server.key", "server.crt", "ca.crt"):
+    expected = {p: 0o711, p.parent / "catalog": 0o711, p.parent / "ca.key": 0o600, sample: 0o644}
+    for name in files:
         expected[p / name] = 0o644
     for path, mode in expected.items():
         actual = path.stat().st_mode & 0o777
         if actual != mode:
             raise RuntimeError(f"{path.name}: expected {mode:04o}, got {actual:04o}")
-    start(
+    provider = start(
         stack,
         "tls",
-        "--network-alias",
-        "api.track.toggl.com",
+        *(arg for host in TLS_HOSTS.values() for arg in ("--network-alias", host)),
         *COMMON,
         "--mount",
         f"type=bind,src={p},dst=/fixture,readonly",
@@ -237,10 +217,52 @@ https.createServer({key:fs.readFileSync('/fixture/server.key'),cert:fs.readFileS
         "node",
         "/fixture/server.mjs",
     )
-    return port
+    if inspect(provider, isolated=True) != docker("image", "inspect", BASE, "--format", "{{.Id}}"):
+        raise RuntimeError("Unexpected provider image")
+    return provider
 
 
-def connector(id, image, port, paths, oauth, p):
+def transcript(name):
+    # Check both streams. Only stdout contains protocol messages or provider events.
+    return run(["docker", "logs", name], check_output=True).splitlines()
+
+
+def check_stdio(name):
+    lines = transcript(name)
+    if not lines:
+        raise RuntimeError("Missing stdio transcript")
+    for line in lines:
+        if json.loads(line).get("jsonrpc") != "2.0":
+            raise RuntimeError("Non-JSON-RPC stdout")
+
+
+def finance_calls(stack, id, image, port, args, server, provider):
+    # Leave the original offline stdio check intact. This second client needs HTTPS.
+    pipe = start(stack, id + "-tls", *args, image, "--stdio", interactive=True)
+    observed = {"http": inspect(server, isolated=True), "stdio": inspect(pipe, isolated=True)}
+    observed["calls"] = json.loads(
+        run(
+            ["node", "scripts/finance-smoke.mjs", id, port, pipe],
+            timeout=90,
+            check_output=True,
+        )
+    )
+    transcript(server)
+    check_stdio(pipe)
+    # Docker can deliver the close event just after the client receives TIMEOUT.
+    deadline = time.monotonic() + 2
+    while f"{id}-closed" not in transcript(provider):
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"{id}: no provider close event after timeout")
+        time.sleep(0.1)
+    # Stopping the HTTP connector would also close its sockets.
+    if docker("inspect", server, "--format", "{{.State.Running}}") != "true":
+        raise RuntimeError(f"{id}: connector stopped before cancellation check")
+    print(id, "TLS calls", observed["calls"], flush=True)
+    return observed
+
+
+def connector(id, image, port, paths, oauth, p, provider, receipt):
     args = [
         *COMMON,
         "-e",
@@ -251,7 +273,14 @@ def connector(id, image, port, paths, oauth, p):
     credential = CREDENTIALS.get(id, "synthetic-fixture")
     if not oauth and credential:
         args += ["-e", f"MCP_UPSTREAM_CREDENTIAL={credential}"]
-    if id == "toggl":
+    if id == "fio":
+        args += [
+            "--mount",
+            f"type=bind,src={p.parent}/fio-token,dst=/fio-token,readonly",
+            "-e",
+            "MCP_UPSTREAM_CREDENTIAL_FILE=/fio-token",
+        ]
+    if id in TLS_HOSTS:
         args += [
             "--mount",
             f"type=bind,src={p}/ca.crt,dst=/ca.crt,readonly",
@@ -278,16 +307,21 @@ def connector(id, image, port, paths, oauth, p):
                 run(
                     ["node", "scripts/container-smoke.mjs", id, port, stdio, *paths],
                     timeout=100,
+                    check_output=id in FINANCE,
                 )
             )
         except Exception:
             try:
-                subprocess.run(
+                logs = subprocess.run(
                     ["docker", "logs", "--tail", "10", server],
                     stderr=subprocess.STDOUT,
+                    stdout=subprocess.PIPE,
+                    text=True,
                     timeout=30,
                     check=False,
                 )
+                check_markers(logs.stdout)
+                print(logs.stdout, flush=True)
             except (OSError, subprocess.TimeoutExpired) as error:
                 print(f"Could not read server logs: {error}", flush=True)
             raise
@@ -308,13 +342,9 @@ def connector(id, image, port, paths, oauth, p):
         observed = {"http": inspect(server)}
         if stdio:
             observed["stdio"] = inspect(stdio)
-            # Docker logs keeps stdout separate from stderr, even after the SDK closes.
-            lines = docker("logs", stdio).splitlines()
-            if not lines:
-                raise RuntimeError("Missing stdio transcript")
-            for line in lines:
-                if json.loads(line).get("jsonrpc") != "2.0":
-                    raise RuntimeError("Non-JSON-RPC stdout")
+            check_stdio(stdio)
+        if id in FINANCE:
+            receipt["finance"][id] = finance_calls(stack, id, image, port, args, server, provider)
         for check in checks:
             check["image"] = observed[
                 "stdio" if check["protocol"] == "stdio" else "http"
@@ -457,14 +487,19 @@ def main():
             (temp / folder).chmod(0o711)
         network = docker("network", "create", "--internal", PREFIX)
         stack.callback(docker, "network", "rm", network)
-        port = fixtures(stack, temp / "tls")
-        receipt = {"images": {}, "checks": []}
+        if docker("network", "inspect", network, "--format", "{{.Internal}}") != "true":
+            raise RuntimeError("Expected an internal network")
+        port, provider = fixtures(stack, temp / "tls")
+        receipt = {"images": {}, "checks": [], "finance": {}}
         for id, routes in paths.items():
             image = build(stack, id)
             receipt["images"][id] = image
             receipt["checks"].extend(
-                connector(id, image, port, routes, id in oauth, temp / "tls")
+                connector(id, image, port, routes, id in oauth, temp / "tls", provider, receipt)
             )
+        if docker("inspect", provider, "--format", "{{.State.Running}}") != "true":
+            raise RuntimeError("HTTPS fixture stopped")
+        receipt["events"] = transcript(provider)
         result = temp / "receipt.json"
         result.write_text(json.dumps(receipt))
         run(["node", "scripts/image-coverage.mjs", str(result)])
@@ -479,6 +514,8 @@ def main():
     print(
         f"Verified {len(paths)} connectors, {sum(map(len, paths.values()))} HTTP routes, {len(receipt['checks'])} sessions"
     )
+    calls = sum(sum(row["calls"].values()) for row in receipt["finance"].values())
+    print(f"Verified {calls} finance calls against local HTTPS fixtures")
 
 
 def terminate(*_):
