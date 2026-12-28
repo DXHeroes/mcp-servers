@@ -16,7 +16,10 @@ const row = {
   column5: null,
   column6: { value: '000' },
   column16: { value: 'private message' },
+  column17: { value: 12345 }, // Several transactions can share an order ID.
 };
+const withId = (value: string | number) => ({ ...row, column22: { value } });
+
 function bank(rows: unknown[] = [row], info: Record<string, unknown> = {}) {
   return JSON.stringify({
     accountStatement: {
@@ -152,13 +155,46 @@ it.each([
   expect(send).toHaveBeenCalledOnce();
 });
 
+it.each([
+  [period, dates, { limit: 1 }, row],
+  [period, dates, { summaryOnly: true }, withId('09007199254740993')],
+  [statement, number, { limit: 1 }, { ...withId('9007199254740993'), column1: { value: 0 } }],
+  [statement, number, { summaryOnly: true }, row],
+] as const)(
+  'rejects repeated transaction IDs in %s with %j and %j',
+  async (tool, selection, options, duplicate) => {
+    const body = bank([withId(2), row, withId(3), duplicate], { yearList: 2026, idList: 3 });
+    send.mockResolvedValueOnce(new Response(body));
+    const result = await (await server()).callTool(tool, { ...selection, ...options });
+    expect(result).toMatchObject({ isError: true });
+    expect(payload(result)).toEqual({
+      code: 'INVALID_RESPONSE',
+      message: expect.any(String),
+      retryable: true,
+      retryAfterSeconds: 30,
+    });
+    const output = JSON.stringify(result);
+    for (const hidden of ['9007199254740993', '-123456789012345.6700', 'private', token])
+      expect(output).not.toContain(hidden);
+    expect(send).toHaveBeenCalledOnce();
+  },
+);
+
+it('preserves distinct transaction IDs beyond safe integer precision in bank order', async () => {
+  send.mockResolvedValueOnce(new Response(bank([row, withId('09007199254740992')])));
+  expect(payload(await (await server()).callTool(period, dates))).toMatchObject({
+    totalCount: 2,
+    transactions: [{ id: '9007199254740993' }, { id: '09007199254740992' }],
+  });
+});
+
 it('rejects a large malformed transaction list', async () => {
   send.mockResolvedValueOnce(new Response(bank(Array(200000).fill(null))));
   expect(payload(await (await server()).callTool(period, dates)).code).toBe('INVALID_RESPONSE');
 });
 it('rejects a changed cursor position even when the statement is unchanged', async () => {
   const s = await server();
-  const body = bank([1, 2, 3, 4].map((value) => ({ ...row, column22: { value } })));
+  const body = bank([1, 2, 3, 4].map(withId));
   send.mockImplementation(async () => new Response(body));
   const { nextCursor } = payload(await s.callTool(period, { ...dates, limit: 1 }));
   expect(String(nextCursor)).toMatch(/^1\./);
@@ -448,7 +484,7 @@ it.each([
 ] as const)('restarts %s after a stale cursor in bank order', async (tool, selection) => {
   const s = await server();
   const args = { ...selection, limit: 100 };
-  const rows = Array.from({ length: 101 }, (_, i) => ({ ...row, column22: { value: i + 1 } }));
+  const rows = Array.from({ length: 101 }, (_, i) => withId(i + 1));
   const info = { yearList: 2026, idList: 3 };
   send.mockResolvedValueOnce(new Response(bank(rows, info)));
   const { nextCursor } = payload(await s.callTool(tool, args));
@@ -548,7 +584,9 @@ it('rejects paging with summaryOnly in both original Zod schemas', async () => {
 
 it('defaults to 50 and omits paging fields for summaries', async () => {
   const s = await server();
-  send.mockResolvedValueOnce(new Response(bank(Array(51).fill(row))));
+  send.mockResolvedValueOnce(
+    new Response(bank(Array.from({ length: 51 }, (_, i) => withId(i + 1)))),
+  );
   expect(payload(await s.callTool(period, dates)).transactions).toHaveLength(50);
   vi.advanceTimersByTime(30000);
   expect(payload(await s.callTool(period, { ...dates, summaryOnly: true }))).toEqual({
@@ -663,7 +701,7 @@ it('validates every movement even beyond the page or in a summary', async () => 
       { column1: { value: `1${key}` } },
     ]) {
       vi.advanceTimersByTime(30000);
-      send.mockResolvedValueOnce(new Response(bank([row, { ...row, ...invalid }])));
+      send.mockResolvedValueOnce(new Response(bank([row, { ...withId(2), ...invalid }])));
       const result = await s.callTool(period, { ...dates, ...options });
       expect(JSON.stringify(result).includes(key)).toBe(false);
       expect(result).toMatchObject({ isError: true });

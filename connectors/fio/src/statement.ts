@@ -68,9 +68,16 @@ export function readStatement(raw: unknown, q: Query, token: string) {
   const actual = 'from' in q ? [from, to] : [year, id];
   if (from > to || selection.some((v, i) => actual[i] !== v)) throw new Error('Statement mismatch');
   // Stop on the first invalid movement instead of accumulating Zod issues.
-  const rows = transactionList.transaction.map((entry) => movement.parse(entry));
-  if (rows.some((row) => row.date < from || row.date > to))
-    throw new Error('Movement outside statement dates');
+  const seen = new Set<string>();
+  const rows = transactionList.transaction.map((entry) => {
+    const row = movement.parse(entry);
+    if (row.date < from || row.date > to) throw new Error('Movement outside statement dates');
+    // Fio IDs are numeric. Compare without padding, preserving the original digits in the result.
+    const key = row.id.replace(/^0+(?=\d)/, '');
+    if (seen.has(key)) throw new Error('Duplicate movement ID');
+    seen.add(key);
+    return row;
+  });
   const summary = {
     ...balances,
     from,
