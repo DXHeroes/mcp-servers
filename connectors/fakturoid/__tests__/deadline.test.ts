@@ -52,7 +52,8 @@ it.each([
   const error = JSON.parse(result.content[0].text);
   expect(error.error).toBe('UPSTREAM_TIMEOUT');
   if (method === 'DELETE') {
-    expect(error.hint).toBe('The write outcome is unknown. Check the record before retrying.');
+    expect(error.retryable).toBe(false);
+    expect(error.hint).toMatch(/unknown.*do not retry automatically.*every possible.*account/i);
   } else {
     expect(error).not.toHaveProperty('hint');
   }

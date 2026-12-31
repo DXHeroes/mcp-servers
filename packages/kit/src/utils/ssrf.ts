@@ -109,12 +109,22 @@ export interface SafeFetchOptions extends RequestInit {
  * window), this defense-in-depth layer makes DNS rebinding significantly
  * harder to exploit.
  */
-export async function safeFetch(input: string | URL, init?: SafeFetchOptions): Promise<Response> {
+export function safeFetch(input: string | URL, init?: SafeFetchOptions): Promise<Response> {
+  return fetchWithPolicy(input, init);
+}
+
+/** The host owns its own preflight. Once it takes over, only it knows what reached the wire. */
+export async function fetchWithPolicy(
+  input: string | URL,
+  init?: SafeFetchOptions,
+  onDispatch?: () => void,
+): Promise<Response> {
   const signal = callSignal(init?.signal);
   signal?.throwIfAborted();
   const host = hostSafeFetch();
   if (host) {
     checkToolCallDeadline();
+    onDispatch?.();
     return host(input, { ...init, signal });
   }
   const { maxRedirects = MAX_REDIRECTS, allowPrivate = false, ...fetchInit } = init ?? {};
@@ -127,6 +137,7 @@ export async function safeFetch(input: string | URL, init?: SafeFetchOptions): P
   while (true) {
     checkToolCallDeadline();
     signal?.throwIfAborted();
+    onDispatch?.();
     const response = await fetch(url, { ...fetchInit, redirect: 'manual' });
 
     if (!REDIRECT_STATUSES.has(response.status)) {
@@ -134,6 +145,7 @@ export async function safeFetch(input: string | URL, init?: SafeFetchOptions): P
     }
 
     if (remaining <= 0) {
+      await response.body?.cancel().catch(() => {});
       throw new Error(`Too many redirects (max ${maxRedirects})`);
     }
 

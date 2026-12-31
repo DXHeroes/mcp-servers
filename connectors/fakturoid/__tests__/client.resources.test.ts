@@ -65,7 +65,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('subjects.json'));
       expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body)).toEqual(data);
+      expect(await new Response(init.body).json()).toEqual(data);
     });
   });
 
@@ -86,7 +86,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('subjects/5.json'));
       expect(init.method).toBe('PATCH');
-      expect(JSON.parse(init.body)).toEqual({ name: 'Acme Inc' });
+      expect(await new Response(init.body).json()).toEqual({ name: 'Acme Inc' });
     });
   });
 
@@ -119,7 +119,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('expenses.json'));
       expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body)).toEqual(data);
+      expect(await new Response(init.body).json()).toEqual(data);
     });
   });
 
@@ -160,7 +160,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('expenses/10/payments.json'));
       expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body)).toEqual({ amount: 500 });
+      expect(await new Response(init.body).json()).toEqual({ amount: 500 });
     });
   });
 
@@ -201,7 +201,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('inventory_items.json'));
       expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body)).toEqual(data);
+      expect(await new Response(init.body).json()).toEqual(data);
     });
   });
 
@@ -212,7 +212,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('inventory_items/7.json'));
       expect(init.method).toBe('PATCH');
-      expect(JSON.parse(init.body)).toEqual({ name: 'Updated Widget' });
+      expect(await new Response(init.body).json()).toEqual({ name: 'Updated Widget' });
     });
   });
 
@@ -249,7 +249,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('inventory_items/7/inventory_moves.json'));
       expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body)).toEqual({ direction: 'in', quantity: 10 });
+      expect(await new Response(init.body).json()).toEqual({ direction: 'in', quantity: 10 });
     });
   });
 

@@ -8,7 +8,7 @@
  * Response format: { "winstrom": { "@version": "...", "evidence-name": [...] } }
  */
 
-import { safeFetch } from '@dxheroes/mcp-kit';
+import { safeFetch, WriteAttempt } from '@dxheroes/mcp-kit';
 
 /**
  * Error codes derived from the status codes ABRA Flexi actually documents.
@@ -206,46 +206,56 @@ export class FlexiClient {
       Authorization: this.authHeader,
       Accept: 'application/json',
     };
-    const init: RequestInit = { method, headers };
-
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      // Flexi expects data wrapped in { "winstrom": { "evidence-name": { ... } } }
-      init.body = JSON.stringify({ winstrom: { [evidence]: body } });
-    }
-
-    const response = await safeFetch(url, {
-      ...init,
-      maxRedirects: this.invoiceCompany ? 0 : undefined,
-      allowPrivate: allowPrivateTargets(),
-    });
-
-    if (method === 'DELETE' && response.ok) {
-      return undefined as T;
-    }
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const allowPrivate = allowPrivateTargets();
+    const response =
+      method === 'GET'
+        ? await safeFetch(url, {
+            method,
+            headers,
+            allowPrivate,
+            maxRedirects: this.invoiceCompany ? 0 : undefined,
+          })
+        : await WriteAttempt.fetch(url, {
+            method,
+            headers,
+            allowPrivate,
+            body:
+              body === undefined ? undefined : JSON.stringify({ winstrom: { [evidence]: body } }),
+          });
 
     if (!response.ok) {
+      if (method === 'GET' && !this.invoiceCompany) throw await this.errorFromResponse(response);
+      const code = this.mapStatusToCode(response.status);
+      const hint = hintForCode(code);
       if (this.invoiceCompany) {
-        const code = this.mapStatusToCode(response.status);
-        throw new FlexiApiError(
-          `Flexi invoice request returned HTTP ${response.status}`,
-          response.status,
-          code,
-          hintForCode(code),
-        );
+        const message = `Flexi invoice request returned HTTP ${response.status}`;
+        if (method !== 'GET') WriteAttempt.recordRejection(response.status, code, message, hint);
+        void response.body?.cancel().catch(() => {});
+        throw new FlexiApiError(message, response.status, code, hint);
       }
-      throw await this.errorFromResponse(response);
+      const message = await WriteAttempt.readErrorMessage(
+        response,
+        code,
+        hint,
+        (data) => (data as { winstrom?: { message?: unknown } })?.winstrom?.message,
+      );
+      throw new FlexiApiError(message, response.status, code, hint);
     }
 
     const text = await response.text();
     if (!text) return undefined as T;
 
     const parsed = JSON.parse(text);
-    // Unwrap Flexi response wrapper
-    if (parsed?.winstrom) {
-      return parsed.winstrom as T;
+    const result = parsed?.winstrom || parsed;
+    if (method !== 'GET' && (result?.success === false || result?.success === 'false')) {
+      throw new FlexiApiError(
+        'Flexi did not confirm the write.',
+        response.status,
+        'UNCONFIRMED_WRITE',
+      );
     }
-    return parsed as T;
+    return (method === 'DELETE' ? undefined : result) as T;
   }
 
   /**

@@ -8,6 +8,7 @@
  */
 
 import { safeFetch } from '@dxheroes/mcp-kit';
+import { z } from 'zod';
 import { FakturoidApiError } from './client-errors.js';
 
 export interface FakturoidCredentials {
@@ -72,10 +73,11 @@ export async function readErrorMessage(response: Response): Promise<string> {
   }
 }
 
-export interface AccessTokenResponse {
-  access_token: string;
-  expires_in: number;
-}
+const tokenResponse = z.object({
+  access_token: z.string().regex(/^[A-Za-z0-9._~+/-]+=*$/),
+  expires_in: z.number().int().positive(),
+});
+export type AccessTokenResponse = z.infer<typeof tokenResponse>;
 
 /** One OAuth client-credentials exchange. Caching is the caller's job. */
 export async function requestAccessToken(config: {
@@ -94,6 +96,7 @@ export async function requestAccessToken(config: {
   // link-local and the cloud metadata endpoint stay blocked either way.
   const response = await safeFetch(tokenUrl, {
     method: 'POST',
+    maxRedirects: 0,
     allowPrivate: true,
     headers: {
       Authorization: `Basic ${credentials}`,
@@ -105,8 +108,9 @@ export async function requestAccessToken(config: {
   });
 
   if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
     throw new FakturoidApiError(
-      `OAuth token exchange failed: ${await readErrorMessage(response)}`,
+      `OAuth token exchange failed (HTTP ${response.status}).`,
       response.status,
       'TOKEN_EXCHANGE_FAILED',
       'Check the client_id and client_secret in the configured API key ' +
@@ -115,5 +119,17 @@ export async function requestAccessToken(config: {
     );
   }
 
-  return (await response.json()) as AccessTokenResponse;
+  const data = await response.json().catch((error: unknown) => {
+    if (error instanceof DOMException) throw error;
+    return undefined;
+  });
+  const token = tokenResponse.safeParse(data);
+  if (!token.success) {
+    throw new FakturoidApiError(
+      'Invalid OAuth token response.',
+      response.status,
+      'TOKEN_EXCHANGE_FAILED',
+    );
+  }
+  return token.data;
 }

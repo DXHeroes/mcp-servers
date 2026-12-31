@@ -11,7 +11,7 @@
  * the single import path for everything the client exposes.
  */
 
-import { safeFetch } from '@dxheroes/mcp-kit';
+import { safeFetch, WriteAttempt } from '@dxheroes/mcp-kit';
 import { FakturoidApiError, hintForCode, mapStatusToCode } from './client-errors.js';
 import {
   buildAccountUrl,
@@ -79,14 +79,16 @@ export class FakturoidClient {
       Accept: 'application/json',
       'User-Agent': this.userAgent,
     };
-    const init: RequestInit = { method, headers };
-
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      init.body = JSON.stringify(body);
-    }
-
-    const response = await safeFetch(url, { ...init, allowPrivate: true });
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const response =
+      method === 'GET'
+        ? await safeFetch(url, { method, headers, allowPrivate: true })
+        : await WriteAttempt.fetch(url, {
+            method,
+            headers,
+            allowPrivate: true,
+            body: JSON.stringify(body),
+          });
 
     // Handle 204 No Content (DELETE, fire.json POST, etc.)
     if (response.status === 204) {
@@ -95,8 +97,12 @@ export class FakturoidClient {
 
     if (!response.ok) {
       const code = mapStatusToCode(response.status);
-      const message = await readErrorMessage(response);
-      throw new FakturoidApiError(message, response.status, code, hintForCode(code));
+      const hint = hintForCode(code);
+      const message =
+        method === 'GET'
+          ? await readErrorMessage(response)
+          : await WriteAttempt.readErrorMessage(response, code, hint);
+      throw new FakturoidApiError(message, response.status, code, hint);
     }
 
     const text = await response.text();

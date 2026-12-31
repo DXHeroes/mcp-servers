@@ -6,7 +6,7 @@
  */
 
 import type { ApiKeyConfig, McpResource, McpTool, ToolCallContext } from '@dxheroes/mcp-kit';
-import { McpServer, withToolCallDeadline } from '@dxheroes/mcp-kit';
+import { McpServer, WriteAttempt, withToolCallDeadline } from '@dxheroes/mcp-kit';
 import { z } from 'zod';
 import { FlexiApiError, FlexiClient } from './client.js';
 import { buildInvoiceCreator } from './invoice-creator.js';
@@ -113,8 +113,13 @@ export class FlexiMcpServer extends McpServer {
       throw error;
     }
 
+    const write = new WriteAttempt();
     try {
-      const result = await withToolCallDeadline(20_000, () => toolDef.handler(parsed), context);
+      const result = await withToolCallDeadline(
+        20_000,
+        () => write.run(() => toolDef.handler(parsed)),
+        context,
+      );
       return {
         content: [
           {
@@ -124,13 +129,16 @@ export class FlexiMcpServer extends McpServer {
         ],
       };
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'TimeoutError') {
+      const timeout = error instanceof DOMException && error.name === 'TimeoutError';
+      const failure = write.failureResult(
+        timeout,
+        error instanceof FlexiApiError ? error : undefined,
+      );
+      if (failure) return failure;
+      if (timeout) {
         return this.errorResponse(
           'UPSTREAM_TIMEOUT',
           'The provider did not respond before the tool deadline.',
-          toolDef.annotations.readOnlyHint
-            ? undefined
-            : 'The write outcome is unknown. Check the record before retrying.',
         );
       }
       return this.handleApiError(error);
