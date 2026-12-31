@@ -1,4 +1,4 @@
-import { callDelay } from './call-context.js';
+import { callDelay, trackToolCleanup } from './call-context.js';
 
 /**
  * Staying under an upstream rate limit, and answering a 429 without hanging.
@@ -257,12 +257,14 @@ export class RateLimitPacer {
    * and must not *be* the credential: it sits in a long-lived process-wide
    * structure, and a digest identifies the account just as well.
    *
-   * Throws only what `onQueueRefused` builds, and only before the request goes
-   * out. Anything `send` itself throws propagates untouched.
+   * `discard` releases an unused response before the retry wait, which can
+   * itself be interrupted. The host tracks cleanup separately. The caller
+   * still owns the final response, including a 429 that exceeds the budget.
    */
   async run<T extends RateLimitedResponse>(
     key: string,
     send: () => Promise<T>,
+    discard?: (response: T) => Promise<void> | void,
   ): Promise<{ response: T; rateLimit?: RateLimitRetryInfo }> {
     let waited = 0;
     for (let attempt = 1; ; attempt++) {
@@ -287,6 +289,8 @@ export class RateLimitPacer {
         };
       }
       this.defer(key, ms);
+      // Start before sleep and turn synchronous cleanup errors into tracked rejections.
+      if (discard) trackToolCleanup((async () => discard(response))());
       await this.sleep(ms);
       waited += ms;
     }
