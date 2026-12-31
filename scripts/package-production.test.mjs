@@ -627,6 +627,15 @@ for (const mode of ['standalone', 'library']) {
       inventory.packages.some((p) => p.name === runtime),
       !library,
     );
+    const { overrides } = JSON.parse(readFileSync(join(root, 'package.json')));
+    for (const { name, version, path } of inventory.packages) {
+      const packed = JSON.parse(readFileSync(join(moved, path, 'package.json')));
+      assert.equal(name, packed.name, `${path} in inventory.json`);
+      assert.equal(version, packed.version, `${name} in inventory.json`);
+      if (Object.hasOwn(overrides, name)) {
+        assert.equal(packed.version, overrides[name], `${name} in ${path}`);
+      }
+    }
     for (const { path, name } of inventory.packages.filter((p) => names.includes(p.name))) {
       const dir = join(moved, path);
       const manifest = JSON.parse(readFileSync(join(dir, 'package.json')));

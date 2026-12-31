@@ -39,7 +39,7 @@ test('Bun selects all projects including OAuth and excludes standalone CRM', () 
     hono: '4.13.28',
     'cross-spawn': '7.1.2',
     vite: '8.3.8',
-    ws: '8.23.1',
+    ws: '8.23.4',
     'css-what': '8.1.0',
     domutils: '4.1.2',
     parse5: '8.1.1',
