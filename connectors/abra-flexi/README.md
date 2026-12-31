@@ -20,7 +20,8 @@ docker run --rm -p 127.0.0.1:8080:8080 \
 
 Abra deployments are commonly private. Private targets are allowed unless
 `MCP_ALLOW_PRIVATE_NETWORK_TARGETS=false`; link-local and unspecified ranges remain blocked and
-redirects are revalidated. Restrict container egress to approved Flexi networks.
+the connector revalidates read redirects. Writes refuse redirects. Configure the final company
+URL and restrict container egress to approved Flexi networks.
 
 ## Company-scoped invoice reader
 
@@ -53,8 +54,9 @@ Gateway releases that pin this repository use the connector library at that revi
 Check the host's pin and verify the built-in invoice reader separately in that Gateway release.
 
 In the full profile, invoice creates accept an optional stable external `id` in
-`ext:system:key` format. Supply the same ID on retry and read back the invoice before
-retrying a write with an unknown outcome.
+`ext:system:key` format. Assign it before the first attempt and keep it for the same invoice.
+An existing ID can update an invoice in this profile. Use the invoice creation profile below
+to reject overwrites.
 
 ## MCP surface
 
@@ -80,7 +82,14 @@ tools are destructive hints and should require gateway approval. An annotation i
 
 ## Limits and troubleshooting
 
-Tool calls have a 20-second deadline. If a write times out, check the record before retrying.
+Tool calls have a 20-second deadline. Disable automatic retries for writes in the MCP client
+and any automation that calls it. If the client cannot do this, give it read-only access.
+
+If Flexi may have received a write but the connector cannot confirm the outcome, the tool
+returns an error with `retryable: false`. If you see that error or lose the MCP reply,
+check the record directly in every possible destination company before trying again.
+For an invoice, look up its external ID and verify the supplier, document number and amount.
+Require fresh approval for another attempt.
 
 List operations support the filters/pagination accepted by their schemas. Generic evidence tools
 can touch data beyond the named convenience tools, so restrict them when users do not need that

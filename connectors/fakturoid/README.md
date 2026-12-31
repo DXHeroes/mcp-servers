@@ -53,9 +53,17 @@ require approval.
 
 ## Limits and troubleshooting
 
-Tool calls have a 20-second deadline. If a write times out, check the record before retrying.
+Tool calls have a 20-second deadline. Disable automatic retries for writes in the MCP client
+and any automation that calls it. If the client cannot do this, give it read-only access.
+The connector refuses redirects during OAuth token exchange and writes.
+
+If Fakturoid may have received a write but the connector cannot confirm the outcome, the
+tool returns an error with `retryable: false`. If you see that error or lose the MCP reply,
+check the operation directly in every possible destination account before trying again.
+For example, check the invoice's payments before adding another payment. A read tool in
+the same profile may point to a different account. Require fresh approval for another attempt.
 
 Fakturoid rate-limit headers determine the actual account window. Wait for reset on 429. A 403 can
 mean a locked document, missing bank account, subject limit or an already paid invoice rather than a
-bad credential. Dates must use the API's ISO 8601 formats. Empty successful write responses are
-reported as outcomes to verify; do not blindly repeat a payment or write.
+bad credential. Dates must use the API's ISO 8601 formats. A `204 No Content` response
+acknowledges the write. Do not repeat it.

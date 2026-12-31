@@ -18,6 +18,7 @@ import {
   mockResponse,
   mockTokenAndResponse,
   restoreGlobals,
+  tokenResponse,
 } from './client.helpers.js';
 
 // The client goes through `safeFetch`, which DNS-resolves every target host
@@ -152,7 +153,7 @@ describe('FakturoidClient', () => {
       await client.createInvoice({ subject_id: 5 });
 
       const [, apiInit] = mockFetch.mock.calls[1] ?? [];
-      expect(apiInit.headers['Content-Type']).toBe('application/json');
+      expect(new Headers(apiInit.headers).get('Content-Type')).toBe('application/json');
     });
 
     it('adds Content-Type for PATCH requests with body', async () => {
@@ -160,7 +161,7 @@ describe('FakturoidClient', () => {
       await client.updateInvoice({ id: 1 }, { note: 'updated' });
 
       const [, apiInit] = mockFetch.mock.calls[1] ?? [];
-      expect(apiInit.headers['Content-Type']).toBe('application/json');
+      expect(new Headers(apiInit.headers).get('Content-Type')).toBe('application/json');
     });
 
     it('does NOT add Content-Type for GET requests', async () => {
@@ -176,13 +177,35 @@ describe('FakturoidClient', () => {
       await client.deleteInvoice({ id: 1 });
 
       const [, apiInit] = mockFetch.mock.calls[1] ?? [];
-      expect(apiInit.headers['Content-Type']).toBeUndefined();
+      expect(new Headers(apiInit.headers).has('Content-Type')).toBe(false);
     });
   });
 
   // ── safeFetch ─────────────────────────────────────────────────
 
   describe('safeFetch', () => {
+    it.each([301, 302, 303, 307, 308])(
+      'stops at HTTP %i after a payment request',
+      async (status) => {
+        mockFetch
+          .mockResolvedValueOnce(tokenResponse())
+          .mockResolvedValueOnce(Response.redirect(`${BASE}/repeat`, status))
+          .mockResolvedValueOnce(mockResponse({ id: 2 }));
+        await expect(client.createPayment({ id: 1, amount: 25 })).rejects.toThrow();
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        expect(mockFetch.mock.calls[1]?.[1].method).toBe('POST');
+      },
+    );
+
+    it('never sends OAuth credentials to a redirect target before a write', async () => {
+      mockFetch
+        .mockResolvedValueOnce(Response.redirect(`${BASE}/repeat`, 307))
+        .mockResolvedValueOnce(tokenResponse())
+        .mockResolvedValueOnce(mockResponse({ id: 2 }));
+      await expect(client.createPayment({ id: 1 })).rejects.toThrow();
+      expect(mockFetch).toHaveBeenCalledExactlyOnceWith(`${BASE}/oauth/token`, expect.any(Object));
+    });
+
     it('validates the host before issuing the request', async () => {
       mockTokenAndResponse({ name: 'Test Account' });
       await client.getAccount();

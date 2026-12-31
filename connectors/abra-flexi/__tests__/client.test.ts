@@ -133,10 +133,10 @@ describe('FlexiClient', () => {
       mockFetch.mockResolvedValue(mockResponse(winstrom({ success: 'true' })));
       await client.createContact({ nazev: 'Acme' });
       const init = mockFetch.mock.calls[0]?.[1] as RequestInit;
-      expect(JSON.parse(init.body as string)).toEqual({
+      expect(await new Response(init.body).json()).toEqual({
         winstrom: { adresar: { nazev: 'Acme' } },
       });
-      expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+      expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
     });
 
     // Both empty-body branches are live and both feed the server's `successPayload`

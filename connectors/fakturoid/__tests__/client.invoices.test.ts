@@ -94,7 +94,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('invoices.json'));
       expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body)).toEqual(data);
+      expect(await new Response(init.body).json()).toEqual(data);
     });
   });
 
@@ -105,7 +105,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('invoices/123.json'));
       expect(init.method).toBe('PATCH');
-      expect(JSON.parse(init.body)).toEqual({ note: 'updated' });
+      expect(await new Response(init.body).json()).toEqual({ note: 'updated' });
     });
   });
 
@@ -149,7 +149,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('invoices/123/payments.json'));
       expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body)).toEqual({ amount: 1000 });
+      expect(await new Response(init.body).json()).toEqual({ amount: 1000 });
     });
   });
 
@@ -171,7 +171,7 @@ describe('FakturoidClient', () => {
       const [callUrl, init] = mockFetch.mock.calls[1] ?? [];
       expect(callUrl).toBe(url('invoices/123/message.json'));
       expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body)).toEqual({ email: 'test@test.com' });
+      expect(await new Response(init.body).json()).toEqual({ email: 'test@test.com' });
     });
   });
 });

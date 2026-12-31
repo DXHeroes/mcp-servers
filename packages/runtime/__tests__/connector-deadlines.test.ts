@@ -65,10 +65,18 @@ it.each(cases)(
         isError: true,
         content: [{ text: expect.stringContaining('UPSTREAM_TIMEOUT') }],
       });
-      if (method === 'DELETE')
-        expect(outcome).toMatchObject({
-          content: [{ text: expect.stringContaining('Check the record before retrying') }],
-        });
+      const { content } = outcome as { content: [{ text: string }] };
+      const error = JSON.parse(content[0].text);
+      if (method === 'DELETE') {
+        expect(error.retryable).toBe(false);
+        expect(error.hint).toMatch(/do not retry automatically/i);
+        expect(error.hint).toMatch(
+          /check the record.*every possible destination account.*before retrying/i,
+        );
+      } else {
+        expect(error.hint).toBeUndefined();
+        expect(error).not.toHaveProperty('retryable');
+      }
       expect(methods).toEqual([method]);
     } finally {
       vi.useRealTimers();
