@@ -8,6 +8,7 @@ import { authenticate, HttpFailure, resolveCredential } from './auth.js';
 import type { RuntimeConfig } from './config.js';
 import { type ConnectorEndpoint, connectorEndpoints } from './endpoints.js';
 import { bindGooglePrincipalRoutes, loadGooglePrincipalPin } from './google-principal-registry.js';
+import { requestDeadline } from './lifecycle.js';
 
 export function safeFailure(res: ServerResponse, status: number, code: string): void {
   if (res.headersSent) {
@@ -50,12 +51,49 @@ export function createConnectorHttpServer(
   const shutdown = new AbortController();
   setMaxListeners(256, shutdown.signal);
   const server = createServer({ maxHeaderSize: 65536, requestTimeout: 30000 }, (req, res) => {
+    if (shutdown.signal.aborted) {
+      res.destroy();
+      return;
+    }
     const task = (async () => {
       let dispose: (() => Promise<void>) | undefined;
       let drain: (() => Promise<void>) | undefined;
       let handler: ReturnType<typeof createMcpHandler> | undefined;
-      const timeout = setTimeout(() => res.destroy(), config.totalTimeoutMs);
+      let dispatch: Promise<Response> | undefined;
       const cancel = () => res.destroy();
+      let backstop: NodeJS.Timeout | undefined;
+      const deadline = requestDeadline(config.totalTimeoutMs, () => {
+        // Give the SDK one second to flush either timeout, even on an open SSE stream.
+        if (!res.destroyed) backstop ??= setTimeout(cancel, 1000);
+      });
+      const setupTimeout = new Promise<Response>((resolve) => {
+        deadline.signal.addEventListener(
+          'abort',
+          () => {
+            if (!handler && !res.destroyed) {
+              res.shouldKeepAlive = false;
+              // An incomplete request's async iterator can survive the response.
+              res.once('finish', () => req.destroy());
+              safeFailure(res, 504, 'request_deadline_exceeded');
+            } else if (!drain) {
+              resolve(
+                Response.json(
+                  { error: 'request_deadline_exceeded' },
+                  {
+                    status: 504,
+                    headers: { 'cache-control': 'no-store' },
+                  },
+                ),
+              );
+            }
+          },
+          { once: true },
+        );
+      });
+      function checkDeadline() {
+        deadline.check();
+        deadline.signal.throwIfAborted();
+      }
       shutdown.signal.addEventListener('abort', cancel, { once: true });
       try {
         if (req.url === '/health' && req.method === 'GET') {
@@ -67,6 +105,7 @@ export function createConnectorHttpServer(
         authenticate(req, config);
         if (pending.size >= 128) throw new HttpFailure(503, 'capacity_reached');
         const pin = await loadGooglePrincipalPin(binding, endpoint.path, config.localTestMode);
+        checkDeadline();
         const credential = resolveCredential(
           req,
           config,
@@ -82,8 +121,15 @@ export function createConnectorHttpServer(
         );
         if (req.method !== 'POST') throw new HttpFailure(405, 'method_not_allowed');
         const body = await readBody(req, config.maxBodyBytes);
+        checkDeadline();
         handler = createMcpHandler(
-          async () => {
+          async ({ requestInfo }) => {
+            const checkConnection = () => {
+              checkDeadline();
+              if (res.destroyed || shutdown.signal.aborted || requestInfo?.signal.aborted)
+                throw new HttpFailure(499, 'request_cancelled');
+            };
+            checkConnection();
             const connector = endpoint.package.createServer(credential);
             let closed = false;
             dispose = async () => {
@@ -93,23 +139,36 @@ export function createConnectorHttpServer(
               }
             };
             await connector.initialize();
-            const adapter = createAdapter(endpoint.package, connector, config);
+            // Legacy MCP installs its disconnect listener only after the factory resolves.
+            checkConnection();
+            const adapter = createAdapter(endpoint.package, connector, config, deadline);
             drain = adapter.drainOperations;
             return adapter;
           },
           { legacy: 'stateless', responseMode: 'auto' },
         );
-        await toNodeHandler(handler)(req, res, body);
+        // Before dispatch there is no MCP handler to report a timeout. Keep the factory
+        // alive for cleanup, but let the HTTP client receive the failure immediately.
+        const send = handler.fetch;
+        await toNodeHandler({
+          fetch(...args) {
+            dispatch = send(...args);
+            return Promise.race([dispatch, setupTimeout]);
+          },
+        })(req, res, body);
       } catch (error) {
+        if (res.destroyed || res.writableEnded) return;
         safeFailure(
           res,
           error instanceof HttpFailure ? error.status : 500,
           error instanceof HttpFailure ? error.code : 'request_failed',
         );
       } finally {
-        clearTimeout(timeout);
+        deadline.dispose();
+        clearTimeout(backstop);
         shutdown.signal.removeEventListener('abort', cancel);
         try {
+          await dispatch?.catch(() => {});
           await handler?.close();
         } finally {
           try {
@@ -127,15 +186,18 @@ export function createConnectorHttpServer(
         /* no secret-bearing diagnostics */
       });
   });
-  return {
-    server,
-    async close() {
-      shutdown.abort();
-      server.closeAllConnections();
-      await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      );
-      await Promise.allSettled(pending);
-    },
-  };
+  let closing: Promise<void> | undefined;
+  async function stop() {
+    shutdown.abort();
+    const stopped = new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    server.closeAllConnections();
+    // Take the snapshot before awaiting server.close(): a failed cleanup can
+    // otherwise leave the pending set before the last socket closes.
+    const results = await Promise.allSettled([stopped, ...pending]);
+    if (results.some((result) => result.status === 'rejected'))
+      throw new Error('MCP runtime shutdown failed');
+  }
+  return { server, close: () => (closing ??= stop()) };
 }

@@ -59,6 +59,16 @@ exports `mcpPackage`; the second supplies that connector's `normalizeToolInputSc
 `withToolCallContext`. A separate kit instance loses call context, including Toggl cancellation.
 The host owns transport, credentials, permission enforcement and server shutdown.
 
+When a caller cancels or a deadline expires, the provider may still be working. Pass
+`trackWork` to `withToolCallContext` to count these operations before closing or evicting
+the connector. The callback must run its argument once, return its result or throw its error,
+and release the operation in `finally`. Track the outer call too. The kit tracks the work
+inside `withToolCallDeadline` automatically. For parallel requests that can outlive a failed
+sibling, wrap each request in `trackToolWork`, including the response body read.
+If a connector discards a response, call `trackToolCleanup(response.body?.cancel())` from
+the tool's context. This lets the host wait for cleanup without delaying the reply. Keep the
+first cancellation promise: a second `cancel()` can finish while the source is still closing.
+
 `bun run check` compares both relocated editions with `scripts/connector-contracts.json`.
 To inspect all seven connectors offline, run these commands from the workspace root:
 

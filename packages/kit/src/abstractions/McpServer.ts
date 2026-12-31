@@ -88,6 +88,8 @@ export interface ToolCallContext {
   onProgress?: () => Promise<void>;
   /** Trusted host policy for the entire request, including DNS checks and redirects. */
   safeFetch?: (input: string | URL, init?: SafeFetchOptions) => Promise<Response>;
+  /** Run once and keep the connector alive until the operation settles, even after cancellation. */
+  trackWork?: <T>(run: () => Promise<T>) => Promise<T>;
 }
 
 export abstract class McpServer {

@@ -30,6 +30,8 @@ export type {
 export {
   callSignal,
   checkToolCallDeadline,
+  trackToolCleanup,
+  trackToolWork,
   withToolCallContext,
   withToolCallDeadline,
 } from './utils/call-context.js';

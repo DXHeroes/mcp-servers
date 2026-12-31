@@ -1,6 +1,6 @@
 import { Console } from 'node:console';
 import type { McpPackage } from '@dxheroes/mcp-kit';
-import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createAdapter } from './adapter.js';
 import { loadConfig, readSecret } from './config.js';
 import type { ConnectorEndpoint } from './endpoints.js';
@@ -17,29 +17,35 @@ export async function runConnectorCli(
     if (args.length !== 1 || !['--stdio', '--http'].includes(args[0]!))
       throw new Error('Usage: --stdio | --http');
     let close: () => Promise<void>;
+    let transport: StdioServerTransport | undefined;
     if (args[0] === '--stdio') {
       if (endpoints) throw new Error('Service endpoints require HTTP mode');
       const secret = await readSecret(process.env, 'MCP_UPSTREAM_CREDENTIAL');
-      const adapters = new Set<ReturnType<typeof createAdapter>>();
+      const adapters = new Set<Promise<ReturnType<typeof createAdapter>>>();
       const connectors = new Set<ReturnType<McpPackage['createServer']>>();
-      const handle = serveStdio(async () => {
-        const connector = pkg.createServer(
-          secret ? { apiKey: secret, headerName: 'Authorization', headerValue: secret } : null,
-        );
-        connectors.add(connector);
-        await connector.initialize();
-        const adapter = createAdapter(pkg, connector);
-        adapters.add(adapter);
-        return adapter;
-      });
+      transport = new StdioServerTransport();
+      const handle = serveStdio(
+        async () => {
+          const connector = pkg.createServer(
+            secret ? { apiKey: secret, headerName: 'Authorization', headerValue: secret } : null,
+          );
+          connectors.add(connector);
+          const adapter = connector.initialize().then(() => createAdapter(pkg, connector));
+          adapters.add(adapter);
+          return adapter;
+        },
+        { transport },
+      );
       close = async () => {
         await handle.close();
-        await Promise.all([...adapters].map((a) => a.drainOperations()));
-        await Promise.all([...connectors].map((c) => c.close()));
+        // A pipe paused inside the SDK's data handler can still keep Node alive.
+        process.stdin.destroy();
+        // The SDK can close the transport while the factory is still initializing.
+        const ready = await Promise.allSettled(adapters);
+        await Promise.all(ready.map((a) => a.status === 'fulfilled' && a.value.drainOperations()));
+        const closed = await Promise.allSettled([...connectors].map(async (c) => c.close()));
+        if (closed.some((result) => result.status === 'rejected')) throw new Error('Close failed');
       };
-      process.stdin.once('end', () => {
-        void close();
-      });
     } else {
       const config = await loadConfig();
       const runtime = createConnectorHttpServer(pkg, config, endpoints);
@@ -50,16 +56,32 @@ export async function runConnectorCli(
       close = runtime.close;
     }
     let stopping = false;
-    for (const signal of ['SIGTERM', 'SIGINT'] as const)
-      process.once(signal, () => {
-        if (stopping) return;
-        stopping = true;
-        const deadline = setTimeout(() => process.exit(1), 10000);
-        void close().then(() => {
-          clearTimeout(deadline);
-          process.exitCode = 0;
-        });
-      });
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      // Keep Node alive through cleanup even when EOF removed the last active handle.
+      const deadline = setTimeout(() => process.exit(1), 10000);
+      void close()
+        .catch(() => {
+          console.error('MCP runtime shutdown failed');
+          process.exitCode = 1;
+        })
+        .finally(() => deadline.unref());
+    };
+    // Keep repeated signals behind the same shutdown deadline.
+    process.on('SIGTERM', stop);
+    process.on('SIGINT', stop);
+    if (transport) {
+      // The SDK also closes the wire on oversized input without waiting for EOF.
+      const onclose = transport.onclose;
+      transport.onclose = () => {
+        try {
+          onclose?.();
+        } finally {
+          stop();
+        }
+      };
+    }
   } catch {
     console.error('MCP runtime startup failed; check explicit runtime configuration');
     process.exitCode = 1;

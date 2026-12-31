@@ -36,13 +36,29 @@ contains no connector or upstream detail; protect it with network policy if even
 private. Bundle health has its own authenticated edge behavior described in `bundle.md`.
 
 Bodies are limited to 2 MiB; headers to 64 KiB; at most 128 requests are admitted concurrently.
-Requests have an absolute 60-minute ceiling and five-minute idle operation budget. Gemini polls
-report progress only when the caller supplies a progress token; healthy polling resets idle time,
-never total time. Cancellation aborts provider HTTP requests and polling sleep. Once a Gemini
-interaction ID exists, cancellation attempts a separately bounded five-second provider cancel;
-provider-side work may continue if that attempt fails. PostgreSQL retains its existing per-operation
-32-second client deadline plus bounded connection cleanup; aborting an MCP call does not certify
-that SQL stopped on the database. Shutdown gives cleanup ten seconds before process termination.
+The 60-minute deadline starts when the HTTP server receives the request headers. It includes
+reading the body and initializing the connector. If that deadline expires during setup, HTTP
+returns `504` with `request_deadline_exceeded` and the tool never starts. Disconnecting during
+initialization also prevents dispatch. Over stdio, each operation gets its own 60-minute limit.
+
+An operation can also time out after five minutes without progress. On expiry the adapter
+signals cancellation and returns the MCP error `Request cancelled or deadline exceeded`.
+HTTP allows one second to send the error before closing a stalled connection. A timeout or
+disconnect cannot confirm whether a write took effect. Check every possible destination
+account before trying again. Never retry a write automatically.
+
+Gemini polling resets the idle timer only. The client receives notifications if it supplies
+a progress token. A failed notification cancels only that request. Once a Gemini interaction
+ID exists, cancellation attempts a separately bounded five-second provider cancel. Work may
+continue at the provider if that attempt fails. PostgreSQL retains its 32-second client
+deadline per operation plus bounded connection cleanup.
+
+Before closing the connector, the runtime waits for initialization, pending DNS lookups,
+parallel reads, response stream cancellation and worker exit. On SIGTERM, SIGINT or loss
+of the stdio connection (including oversized input), the CLI gives cleanup ten seconds.
+Repeated signals keep the original deadline. The CLI exits with status 1 if shutdown fails
+or the process is still running at that point. The HTTP server's `close()` waits for all
+pending requests and rejects with `MCP runtime shutdown failed` if any fails to close.
 
 Clients with shorter deadlines must explicitly request progress and own a transport they can
 close when cancelling a legacy stateless call. A catalog entry cannot grant execution budgets.

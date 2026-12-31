@@ -54,15 +54,19 @@ export function runWorker(entry: URL, workerData: unknown, signal?: AbortSignal)
 function enqueue(entry: URL, workerData: unknown, signal?: AbortSignal): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let worker: Worker | undefined;
-    function finish() {
+    let settle: (() => void) | undefined;
+    function finish(done: () => void) {
+      // The first result or abort wins. Keep the operation alive until the
+      // worker has exited, even if the caller has already stopped waiting.
+      if (settle) return;
+      settle = done;
       signal?.removeEventListener('abort', fail);
       waiting.delete(start);
-      void worker?.terminate();
-      worker = undefined;
+      if (worker) void worker.terminate();
+      else done();
     }
     function fail() {
-      reject(new Error('Processing failed'));
-      finish();
+      finish(() => reject(new Error('Processing failed')));
     }
     function start() {
       waiting.delete(start);
@@ -81,16 +85,14 @@ function enqueue(entry: URL, workerData: unknown, signal?: AbortSignal): Promise
         fail();
         return;
       }
-      worker.once('message', (result) => {
-        resolve(result);
-        finish();
-      });
+      worker.once('message', (result) => finish(() => resolve(result)));
       worker.once('messageerror', fail);
       worker.on('error', fail);
       worker.once('exit', () => {
         release();
         worker = undefined;
-        fail();
+        if (settle) settle();
+        else fail();
       });
     }
     if (signal?.aborted) return fail();

@@ -3,6 +3,7 @@ import {
   type McpServer,
   normalizeToolInputSchemas,
   normalizeToolResult,
+  type ToolCallContext,
   withToolCallContext,
 } from '@dxheroes/mcp-kit';
 import type {
@@ -12,12 +13,13 @@ import type {
   ReadResourceResult,
 } from '@modelcontextprotocol/server';
 import { Server } from '@modelcontextprotocol/server';
-import { requestBudget } from './lifecycle.js';
+import { type RequestDeadline, requestBudget } from './lifecycle.js';
 
 export function createAdapter(
   pkg: McpPackage,
   connector: McpServer,
   limits = { totalTimeoutMs: 3600000, idleTimeoutMs: 300000 },
+  deadline?: RequestDeadline,
 ): Server & { drainOperations: () => Promise<void> } {
   const server = new Server(
     { name: pkg.metadata.id, version: pkg.metadata.version },
@@ -33,67 +35,78 @@ export function createAdapter(
       operations.delete(operation);
     }
   }
-  async function bounded<T>(signal: AbortSignal, run: () => Promise<T>): Promise<T> {
-    const budget = requestBudget(signal, limits.totalTimeoutMs, limits.idleTimeoutMs);
+  async function bounded<T>(
+    signal: AbortSignal,
+    run: (call: ToolCallContext, check: () => void) => Promise<T>,
+    notify?: () => Promise<void>,
+  ): Promise<T> {
+    const budget = requestBudget(signal, deadline ?? limits.totalTimeoutMs, limits.idleTimeoutMs);
+    const call: ToolCallContext = { signal: budget.signal, trackWork: track };
+    if (notify) {
+      call.onProgress = async () => {
+        if (!budget.progress()) return;
+        try {
+          await notify();
+        } catch {
+          budget.progressFailed();
+        }
+      };
+    }
     try {
-      const result = await track(() => withToolCallContext({ signal: budget.signal }, run));
-      budget.signal.throwIfAborted();
-      return result;
+      return await budget.run(() =>
+        track(() => withToolCallContext(call, () => run(call, budget.check))),
+      );
     } finally {
       budget.dispose();
     }
   }
-  server.setRequestHandler(
-    'tools/list',
-    async () =>
-      ({ tools: normalizeToolInputSchemas(await connector.listTools()) }) as ListToolsResult,
+  server.setRequestHandler('tools/list', async (_req, context) =>
+    bounded(
+      context.mcpReq.signal,
+      async () =>
+        ({ tools: normalizeToolInputSchemas(await connector.listTools()) }) as ListToolsResult,
+    ),
   );
-  server.setRequestHandler('tools/call', async (request, context) =>
-    track(async () => {
-      const budget = requestBudget(
-        context.mcpReq.signal,
-        limits.totalTimeoutMs,
-        limits.idleTimeoutMs,
-      );
-      let progress = 0;
-      try {
-        const result = await withToolCallContext({ signal: budget.signal }, () =>
-          connector.callTool(request.params.name, request.params.arguments ?? {}, {
-            signal: budget.signal,
-            onProgress: async () => {
-              budget.progress();
-              const token = request.params._meta?.progressToken;
-              if (token !== undefined)
-                await context.mcpReq.notify({
-                  method: 'notifications/progress',
-                  params: { progressToken: token, progress: ++progress },
-                });
-            },
-          }),
+  server.setRequestHandler('tools/call', async (request, context) => {
+    let progress = 0;
+    return bounded(
+      context.mcpReq.signal,
+      async (call, check) => {
+        const result = await connector.callTool(
+          request.params.name,
+          request.params.arguments ?? {},
+          call,
         );
-        budget.signal.throwIfAborted();
+        check();
         const tool = (await connector.listTools()).find((t) => t.name === request.params.name);
+        check();
         return server.projectCallToolResult(
           normalizeToolResult(result).result as CallToolResult,
           tool?.outputSchema,
         );
-      } finally {
-        budget.dispose();
-      }
-    }),
+      },
+      async () => {
+        const token = request.params._meta?.progressToken;
+        if (token !== undefined)
+          await context.mcpReq.notify({
+            method: 'notifications/progress',
+            params: { progressToken: token, progress: ++progress },
+          });
+      },
+    );
+  });
+  server.setRequestHandler('resources/list', async (_req, context) =>
+    bounded(context.mcpReq.signal, async () => ({ resources: await connector.listResources() })),
   );
-  server.setRequestHandler('resources/list', async () => ({
-    resources: await connector.listResources(),
-  }));
   server.setRequestHandler('resources/read', async (req, context) =>
     bounded(
       context.mcpReq.signal,
       async () => (await connector.readResource(req.params.uri)) as ReadResourceResult,
     ),
   );
-  server.setRequestHandler('prompts/list', async () => ({
-    prompts: await connector.listPrompts(),
-  }));
+  server.setRequestHandler('prompts/list', async (_req, context) =>
+    bounded(context.mcpReq.signal, async () => ({ prompts: await connector.listPrompts() })),
+  );
   server.setRequestHandler('prompts/get', async (req, context) =>
     bounded(
       context.mcpReq.signal,
@@ -103,7 +116,8 @@ export function createAdapter(
   );
   return Object.assign(server, {
     drainOperations: async () => {
-      await Promise.allSettled(operations);
+      // An active handler can start more work after the first snapshot.
+      while (operations.size) await Promise.allSettled(operations);
     },
   });
 }

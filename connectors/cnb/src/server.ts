@@ -4,6 +4,7 @@ import {
   McpServer,
   type McpTool,
   type ToolCallContext,
+  trackToolCleanup,
   withToolCallDeadline,
 } from '@dxheroes/mcp-kit';
 import {
@@ -43,13 +44,13 @@ async function lookup(name: string, args: unknown) {
       },
     );
     if (response.status !== 200) {
-      void response.body?.cancel().catch(() => {});
+      trackToolCleanup(response.body?.cancel());
       if (response.status === 429) return failure('RATE_LIMITED', 'CNB is limiting requests.', 60);
       return response.status >= 500
         ? unavailable()
         : failure('UNEXPECTED_STATUS', 'CNB rejected the request. Check the date.');
     }
-    const text = await readLimitedText(response, 1024 * 1024, callSignal());
+    const text = await readLimitedText(response, 1024 * 1024, callSignal(), trackToolCleanup);
     checkToolCallDeadline();
     try {
       return await runWorker(new URL('../dist/worker.js', import.meta.url), {

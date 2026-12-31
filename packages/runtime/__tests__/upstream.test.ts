@@ -1,4 +1,4 @@
-import type { McpPackage } from '@dxheroes/mcp-kit';
+import { type McpPackage, resetRateLimitPacing } from '@dxheroes/mcp-kit';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createConnectorHttpServer } from '../src/http.js';
@@ -29,7 +29,7 @@ const scenarios = [
     args: { topic: 'Synthetic research' },
   },
   { id: 'merk', credential: 'synthetic-fixture', tool: 'merk_subscription_info', args: {} },
-  { id: 'toggl', credential: 'synthetic-fixture', tool: 'toggl_me', args: {} },
+  { id: 'toggl', credential: 'a'.repeat(32), tool: 'toggl_me', args: {} },
 ];
 for (const scenario of scenarios)
   it(`${scenario.id} returns real connector successes through both SDK eras with transport auth kept out of upstream`, async () => {
@@ -68,9 +68,12 @@ for (const scenario of scenarios)
           outputs: [{ type: 'text', text: 'Synthetic record' }],
         };
       else if (url.hostname === 'api.merk.cz') body = { name: 'Synthetic record' };
-      else if (url.hostname === 'api.track.toggl.com')
+      else if (url.hostname === 'api.track.toggl.com') {
+        expect(headers.get('authorization')).toBe(
+          `Basic ${Buffer.from(`${scenario.credential}:api_token`).toString('base64')}`,
+        );
         body = { id: 42, fullname: 'Synthetic record' };
-      else throw new Error('Unexpected synthetic upstream endpoint');
+      } else throw new Error('Unexpected synthetic upstream endpoint');
       return Response.json(body);
     });
     const { mcpPackage: pkg } = (await import(
@@ -91,6 +94,8 @@ for (const scenario of scenarios)
     await new Promise<void>((resolve) => runtime.server.listen(0, '127.0.0.1', resolve));
     try {
       for (const era of ['legacy', 'auto'] as const) {
+        // The previous SDK case reserves this token for the entire one-second idle budget.
+        if (scenario.id === 'toggl') resetRateLimitPacing('toggl');
         const client = new Client(
           { name: 'upstream-test', version: '1.0.0' },
           era === 'auto' ? { versionNegotiation: { mode: 'auto' } } : {},

@@ -18,7 +18,7 @@
  *    which is what `hint` is for.
  */
 
-import { safeFetch } from '@dxheroes/mcp-kit';
+import { safeFetch, trackToolCleanup, trackToolWork } from '@dxheroes/mcp-kit';
 
 /**
  * Machine-readable failure kinds.
@@ -174,6 +174,8 @@ export async function upstreamRequest(
   }
 
   if (!response.ok) {
+    // Report the status immediately, even if closing the unused stream takes longer.
+    trackToolCleanup(response.body?.cancel());
     throw new HttpError(response.status, response.statusText, url, source);
   }
 
@@ -189,12 +191,15 @@ export async function upstreamRequest(
  * via `fetchJsonOrNull`; callers for which it is not (a search endpoint, say)
  * now get an error instead of an empty result set.
  */
-export async function fetchJson<T>(url: string, options: UpstreamRequestInit): Promise<T> {
-  const response = await upstreamRequest(url, {
-    ...options,
-    headers: { Accept: 'application/json', ...options.headers },
+export function fetchJson<T>(url: string, options: UpstreamRequestInit): Promise<T> {
+  // A parallel registry lookup can fail while this one is still reading its body.
+  return trackToolWork(async () => {
+    const response = await upstreamRequest(url, {
+      ...options,
+      headers: { Accept: 'application/json', ...options.headers },
+    });
+    return (await response.json()) as T;
   });
-  return (await response.json()) as T;
 }
 
 /**

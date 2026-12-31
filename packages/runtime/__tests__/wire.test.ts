@@ -1,15 +1,21 @@
 import { createHash } from 'node:crypto';
 import { request } from 'node:http';
-import { setTimeout as delay } from 'node:timers/promises';
+import { setTimeout as delay, setImmediate as turn } from 'node:timers/promises';
 import {
   type ApiKeyConfig,
   type McpPackage,
   McpServer,
   type ToolCallContext,
+  withToolCallDeadline,
 } from '@dxheroes/mcp-kit';
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import {
+  Client,
+  InMemoryTransport,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { createAdapter } from '../src/adapter.js';
 import { loadConfig, type RuntimeConfig } from '../src/config.js';
 import type { ConnectorEndpoint } from '../src/endpoints.js';
 import { createConnectorHttpServer } from '../src/http.js';
@@ -190,7 +196,7 @@ for (const era of ['auto', 'legacy'] as const)
       const c = await client(url, era);
       await expect(
         c.callTool({ name: 'echo', arguments: { wait: 100, silent: true } }),
-      ).rejects.toThrow();
+      ).rejects.toThrow('Request cancelled or deadline exceeded');
       await vi.waitFor(() => {
         expect(active).toBe(0);
         expect(closed).toBe(created);
@@ -211,7 +217,7 @@ for (const era of ['auto', 'legacy'] as const)
             resetTimeoutOnProgress: true,
           },
         ),
-      ).rejects.toThrow();
+      ).rejects.toThrow('Request cancelled or deadline exceeded');
       expect(progress).toBeGreaterThan(0);
       await vi.waitFor(() => {
         expect(active).toBe(0);
@@ -222,6 +228,104 @@ for (const era of ['auto', 'legacy'] as const)
 function transportSecrets(value: unknown) {
   return JSON.stringify(value).includes(config.accessToken!);
 }
+it.each([
+  'callTool',
+  'readResource',
+  'getPrompt',
+  'listTools',
+  'listResources',
+  'listPrompts',
+] as const)('waits for work started during shutdown even after %s returns', async (kind) => {
+  let start!: () => void;
+  let finish!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    start = resolve;
+  });
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  async function expire() {
+    start();
+    await turn(); // Shutdown can start before this request reaches the provider.
+    const controller = new AbortController();
+    const reason = new Error('cancelled');
+    try {
+      await withToolCallDeadline(
+        1000,
+        async () => {
+          controller.abort(reason);
+          await pending;
+          if (kind === 'callTool') throw new Error('late failure');
+        },
+        { signal: controller.signal },
+      );
+    } catch (error) {
+      if (error !== reason) throw error;
+    }
+  }
+  class SlowFixture extends Fixture {
+    async callTool(name: string, args: unknown) {
+      await expire();
+      return super.callTool(name, args);
+    }
+    async readResource(uri: string) {
+      await expire();
+      return super.readResource(uri);
+    }
+    async getPrompt(name: string) {
+      await expire();
+      return super.getPrompt(name);
+    }
+  }
+  const connector = new SlowFixture(null);
+  const adapter = createAdapter(pkg, connector);
+  const c = new Client({ name: 'drain', version: '1' });
+  const invoke = {
+    callTool: () => c.callTool({ name: 'echo' }),
+    readResource: () => c.readResource({ uri: 'fixture://value' }),
+    getPrompt: () => c.getPrompt({ name: 'greet' }),
+    listTools: () => c.listTools(),
+    listResources: () => c.listResources(),
+    listPrompts: () => c.listPrompts(),
+  };
+  if (kind === 'listTools' || kind === 'listResources' || kind === 'listPrompts') {
+    vi.spyOn(connector, kind).mockImplementation(async () => {
+      await expire();
+      return [];
+    });
+  }
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  try {
+    await adapter.connect(serverSide);
+    await c.connect(clientSide);
+    const result = invoke[kind]();
+    await entered;
+    let drained = false;
+    const shutdown = adapter.drainOperations().then(() => {
+      drained = true;
+    });
+    const expected = {
+      callTool: { content: [{ text: 'unchanged' }] },
+      readResource: { contents: [{ text: 'literal' }] },
+      getPrompt: { messages: [{ content: { text: 'none' } }] },
+      listTools: { tools: [] },
+      listResources: { resources: [] },
+      listPrompts: { prompts: [] },
+    };
+    expect(await result).toMatchObject(expected[kind]);
+    await turn();
+    expect(drained).toBe(false);
+    finish();
+    await shutdown;
+    expect(drained).toBe(true);
+  } finally {
+    finish();
+    await c.close();
+    await adapter.close();
+    await adapter.drainOperations();
+    await connector.close();
+  }
+});
 it('rejects unauthorized requests, malformed credentials, absent personal secret and duplicate reserved headers', async () => {
   const url = await start();
   for (const [headers, status] of [

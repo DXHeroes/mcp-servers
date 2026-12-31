@@ -49,14 +49,15 @@ export async function readLimitedText(
   response: Response,
   maxBytes: number,
   signal?: AbortSignal,
+  trackCleanup?: (cleanup: Promise<void>) => void,
 ): Promise<string> {
   if (!response.body || response.body.locked || !Number.isSafeInteger(maxBytes) || maxBytes < 0)
     throw new ResponseReadError('READ_FAILED');
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
-  const cancel = () => {
-    void reader.cancel().catch(() => {});
-  };
+  // Only the first cancel() waits for the underlying source to finish.
+  let cancellation: Promise<void> | undefined;
+  const cancel = () => (cancellation ??= reader.cancel().catch(() => {}));
   signal?.addEventListener('abort', cancel, { once: true });
   let text = '';
   let bytes = 0;
@@ -77,7 +78,10 @@ export async function readLimitedText(
       if (done) return text;
     }
   } catch (error) {
-    cancel();
+    // The abort listener can run in the caller's context. Register cleanup here,
+    // in the original reader's async context, before returning the error.
+    const cleanup = cancel();
+    trackCleanup?.(cleanup);
     throw error;
   } finally {
     signal?.removeEventListener('abort', cancel);

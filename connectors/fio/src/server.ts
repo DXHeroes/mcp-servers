@@ -6,6 +6,7 @@ import {
   type McpTool,
   RateLimitQueueRefusedError,
   type ToolCallContext,
+  trackToolCleanup,
   withToolCallDeadline,
 } from '@dxheroes/mcp-kit';
 import { readLimitedText, withWorkerSlot } from '@dxheroes/mcp-provider-json';
@@ -90,10 +91,15 @@ export class FioServer extends McpServer {
           return withWorkerSlot(callSignal(), async (runWorker) => {
             const response = await fetchStatement(key, pathFor(q, token));
             if (response.status !== 200) {
-              void response.body?.cancel().catch(() => {});
+              trackToolCleanup(response.body?.cancel());
               return statusError(response.status);
             }
-            const text = await readLimitedText(response, 16 * 1024 * 1024, callSignal());
+            const text = await readLimitedText(
+              response,
+              16 * 1024 * 1024,
+              callSignal(),
+              trackToolCleanup,
+            );
             checkToolCallDeadline();
             const result = await runWorker(new URL('../dist/worker.js', import.meta.url), {
               text,
