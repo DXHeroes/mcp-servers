@@ -4,6 +4,7 @@ import {
   McpServer,
   type McpTool,
   type ToolCallContext,
+  trackToolCleanup,
   withToolCallDeadline,
 } from '@dxheroes/mcp-kit';
 import {
@@ -57,7 +58,7 @@ async function lookup(tool: string, args: unknown) {
       },
     );
     if (response.status !== 200) {
-      void response.body?.cancel().catch(() => {});
+      trackToolCleanup(response.body?.cancel());
       if (response.status === 429)
         return failure('RATE_LIMITED', 'VIES is limiting requests.', true);
       if (response.status === 408 || response.status >= 500) return unavailable();
@@ -66,7 +67,7 @@ async function lookup(tool: string, args: unknown) {
         'VIES rejected the request. Check the input and access restrictions.',
       );
     }
-    const text = await readLimitedText(response, 1024 * 1024, callSignal());
+    const text = await readLimitedText(response, 1024 * 1024, callSignal(), trackToolCleanup);
     checkToolCallDeadline();
     try {
       return await runWorker(new URL('../dist/worker.js', import.meta.url), { text, query });

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { trackToolCleanup } from './call-context.js';
 import { fetchWithPolicy, type SafeFetchOptions } from './ssrf.js';
 
 const current = new AsyncLocalStorage<WriteAttempt>();
@@ -69,7 +70,7 @@ export class WriteAttempt {
   ): Promise<string> {
     const message = `The provider returned HTTP ${response.status}.`;
     if (!rejected(response.status)) {
-      void response.body?.cancel().catch(() => {});
+      trackToolCleanup(response.body?.cancel());
       return message;
     }
     WriteAttempt.recordRejection(response.status, code, message, hint);

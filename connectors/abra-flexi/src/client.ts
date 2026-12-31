@@ -8,7 +8,7 @@
  * Response format: { "winstrom": { "@version": "...", "evidence-name": [...] } }
  */
 
-import { safeFetch, WriteAttempt } from '@dxheroes/mcp-kit';
+import { safeFetch, trackToolCleanup, WriteAttempt } from '@dxheroes/mcp-kit';
 
 /**
  * Error codes derived from the status codes ABRA Flexi actually documents.
@@ -231,7 +231,7 @@ export class FlexiClient {
       if (this.invoiceCompany) {
         const message = `Flexi invoice request returned HTTP ${response.status}`;
         if (method !== 'GET') WriteAttempt.recordRejection(response.status, code, message, hint);
-        void response.body?.cancel().catch(() => {});
+        trackToolCleanup(response.body?.cancel());
         throw new FlexiApiError(message, response.status, code, hint);
       }
       const message = await WriteAttempt.readErrorMessage(

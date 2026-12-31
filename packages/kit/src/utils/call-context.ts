@@ -3,6 +3,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { ToolCallContext } from '../abstractions/McpServer.js';
 
 const calls = new AsyncLocalStorage<ToolCallContext>();
+// A host may keep its active operation count on the context object itself.
+function workTracker(context?: ToolCallContext): ToolCallContext['trackWork'] {
+  const owner = context?.trackWork ? context : calls.getStore();
+  return owner?.trackWork?.bind(owner);
+}
 /** Async-local context follows one call without mutating shared credentials or clients. */
 export function withToolCallContext<T>(
   context: ToolCallContext,
@@ -11,7 +16,18 @@ export function withToolCallContext<T>(
   const parent = calls.getStore();
   if (!parent) return calls.run(context, run);
   const signal = combineSignals(parent.signal, context.signal);
-  return calls.run({ ...context, signal, safeFetch: context.safeFetch ?? parent.safeFetch }, run);
+  const safeFetch = context.safeFetch ?? parent.safeFetch;
+  const trackWork = workTracker(context);
+  return calls.run({ ...context, signal, safeFetch, trackWork }, run);
+}
+/** Track each operation that can outlive a deadline or a failing sibling in Promise.all. */
+export function trackToolWork<T>(run: () => Promise<T>): Promise<T> {
+  const context = calls.getStore();
+  return context?.trackWork ? context.trackWork(run) : run();
+}
+/** Let the host wait for cleanup without delaying or replacing the tool result. */
+export function trackToolCleanup(cleanup: Promise<void> | undefined): void {
+  if (cleanup) void trackToolWork(() => cleanup).catch(() => {});
 }
 export function hostSafeFetch(): ToolCallContext['safeFetch'] {
   return calls.getStore()?.safeFetch;
@@ -51,6 +67,7 @@ export async function withToolCallDeadline<T>(
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('Invalid tool deadline');
   const controller = new AbortController();
   const safeFetch = context?.safeFetch ?? hostSafeFetch();
+  const trackWork = workTracker(context);
   const expiresAt = Math.min(
     performance.now() + timeoutMs,
     deadlines.getStore()?.expiresAt ?? Infinity,
@@ -73,11 +90,11 @@ export async function withToolCallDeadline<T>(
   });
   try {
     return await deadlines.run({ expiresAt, controller }, () =>
-      calls.run({ ...context, signal, safeFetch }, async () => {
+      calls.run({ ...context, signal, safeFetch, trackWork }, async () => {
         const value = await Promise.race([
           Promise.resolve().then(() => {
             checkToolCallDeadline();
-            return run();
+            return trackToolWork(run);
           }),
           cancelled,
         ]).catch((error) => {

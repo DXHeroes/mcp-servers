@@ -1,6 +1,11 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { callSignal, checkToolCallDeadline, hostSafeFetch } from './call-context.js';
+import {
+  callSignal,
+  checkToolCallDeadline,
+  hostSafeFetch,
+  trackToolCleanup,
+} from './call-context.js';
 
 /**
  * Converts an IPv6 address to a 128-bit BigInt.
@@ -154,6 +159,8 @@ export async function fetchWithPolicy(
       return response;
     }
 
+    // This response won't reach the caller, even if the next hop is rejected.
+    trackToolCleanup(response.body?.cancel());
     // Resolve relative redirect
     url = new URL(location, url).toString();
     await validateUrlHost(url, allowPrivate);

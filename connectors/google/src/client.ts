@@ -34,9 +34,8 @@ async function readBoundedText(
   if (!reader) return '';
   const chunks: Uint8Array[] = [];
   let size = 0;
-  const cancel = () => {
-    void reader.cancel().catch(() => {});
-  };
+  let cancellation: Promise<void> | undefined;
+  const cancel = () => (cancellation ??= reader.cancel().catch(() => {}));
   try {
     signal.throwIfAborted();
     signal.addEventListener('abort', cancel, { once: true });
@@ -52,7 +51,7 @@ async function readBoundedText(
     return Buffer.concat(chunks).toString('utf8');
   } finally {
     signal.removeEventListener('abort', cancel);
-    await reader.cancel().catch(() => {});
+    await cancel();
     reader.releaseLock();
   }
 }

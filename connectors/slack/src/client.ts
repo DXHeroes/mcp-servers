@@ -52,9 +52,8 @@ async function json(response: Response): Promise<Record<string, unknown>> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   const signal = callSignal();
-  const cancel = () => {
-    void reader.cancel().catch(() => {});
-  };
+  let cancellation: Promise<void> | undefined;
+  const cancel = () => (cancellation ??= reader.cancel().catch(() => {}));
   try {
     signal?.throwIfAborted();
     signal?.addEventListener('abort', cancel, { once: true });
@@ -78,7 +77,7 @@ async function json(response: Response): Promise<Record<string, unknown>> {
     return value as Record<string, unknown>;
   } finally {
     signal?.removeEventListener('abort', cancel);
-    await reader.cancel().catch(() => {});
+    await cancel();
     reader.releaseLock();
   }
 }
