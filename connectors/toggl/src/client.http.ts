@@ -1,4 +1,3 @@
-import { callSignal } from '@dxheroes/mcp-kit';
 /**
  * How a Toggl request is made — auth, pacing, scrubbing, error mapping.
  *
@@ -17,7 +16,7 @@ import type { RateLimitRetryInfo } from '@dxheroes/mcp-kit';
 // this package used to own alone. What stays here is the policy — which
 // keys are credentials, how fast Toggl may be called, what the caller is told
 // when the wait is refused; core supplies the mechanism that applies it.
-import { RateLimitPacer, SecretScrubber } from '@dxheroes/mcp-kit';
+import { callSignal, RateLimitPacer, SecretScrubber, trackToolCleanup } from '@dxheroes/mcp-kit';
 import { extractErrorMessage, TogglApiError, type TogglErrorCode } from './client.errors.js';
 import { buildErrorHint, type ErrorHintContext } from './client.hints.js';
 import {
@@ -90,6 +89,11 @@ function mapStatusToCode(status: number): TogglErrorCode {
   if (status === 429) return 'RATE_LIMITED';
   if (status === 400) return 'BAD_REQUEST';
   return 'API_ERROR';
+}
+
+// Keep even a synchronous cancellation error out of the tool result.
+async function discardResponse(response: Response): Promise<void> {
+  await response.body?.cancel();
 }
 
 /**
@@ -187,10 +191,14 @@ export class TogglHttpClient {
     url: string,
     init: RequestInit,
   ): Promise<{ response: Response; rateLimit?: RateLimitRetryInfo }> {
-    return this.pacer.run(this.pacingKey, () => {
-      const signal = callSignal(init.signal);
-      return fetch(url, signal ? { ...init, signal } : init);
-    });
+    return this.pacer.run(
+      this.pacingKey,
+      () => {
+        const signal = callSignal(init.signal);
+        return fetch(url, signal ? { ...init, signal } : init);
+      },
+      discardResponse,
+    );
   }
 
   // ── Requests ─────────────────────────────────────────────────────────
@@ -218,8 +226,9 @@ export class TogglHttpClient {
     // present and future — goes through without having to remember.
     const { response, rateLimit } = await this.pacedFetch(url, init);
 
-    // DELETE returns 200 with no body
+    // DELETE needs only the status, even when the server sends a body.
     if (method === 'DELETE' && response.ok) {
+      trackToolCleanup(discardResponse(response));
       return undefined as T;
     }
 

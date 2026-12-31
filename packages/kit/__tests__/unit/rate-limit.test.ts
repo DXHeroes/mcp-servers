@@ -63,6 +63,31 @@ describe('parseRetryAfterMs', () => {
 
 describe('RateLimitPacer', () => {
   describe('retrying', () => {
+    it.each(['throws', 'rejects'])(
+      'releases only the responses it replaces, even if cleanup %s',
+      async (failure) => {
+        const { sleep, waits } = sleepSpy();
+        const pacer = new RateLimitPacer({ retryStatuses: [503], sleep });
+        const discarded: number[] = [];
+        let sequence = 0;
+        const result = await pacer.run(
+          'key',
+          async () => ({ status: 503, sequence: ++sequence }),
+          (item) => {
+            discarded.push(item.sequence);
+            const error = new Error('discard failed');
+            if (failure === 'throws') throw error;
+            return Promise.reject(error);
+          },
+        );
+
+        expect(discarded).toEqual([1, 2]);
+        expect(waits).toEqual([1000, 2000]);
+        expect(result.response).toEqual({ status: 503, sequence: 3 });
+        expect(result.rateLimit?.attempts).toBe(3);
+      },
+    );
+
     it('should not wait or retry when the response is not rate-limited', () => {
       const { sleep, waits } = sleepSpy();
       const pacer = new RateLimitPacer({ namespace: 'ok', sleep });
